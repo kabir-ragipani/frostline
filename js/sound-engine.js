@@ -1,7 +1,7 @@
 // Wheels, wind, the slide and the knocks are made here; the FROSTLINE theme
 // track plays over them, with the small procedural band kept only as a fallback.
 import { clamp, sst } from './graphics-utils.js?v=20270101.15';
-let A = null, out, N = {}, music, on = true;
+let A = null, out, N = {}, music, on = true, musicVol = 1;
 let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser = null;
 const noise = (a, s = 2) => { const b = a.createBuffer(1, a.sampleRate * s, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
 export function wake() {
@@ -26,7 +26,7 @@ async function startTrack() {
     const audio = await new Promise((resolve, reject) => { const p = A.decodeAudioData(buf, resolve, reject); if (p && p.then) p.then(resolve, reject); });
     trackSource = A.createBufferSource(); trackSource.buffer = audio; trackSource.loop = true;
     trackGain = A.createGain(); trackGain.gain.setValueAtTime(0, A.currentTime);
-    trackGain.gain.linearRampToValueAtTime(.52, A.currentTime + 1.2);
+    trackGain.gain.linearRampToValueAtTime(.52 * musicVol, A.currentTime + 1.2);
     trackAnalyser = A.createAnalyser(); trackAnalyser.fftSize = 2048;
     trackSource.connect(trackGain); trackGain.connect(out); trackGain.connect(trackAnalyser);
     trackSource.start(); trackStateName = 'playing';
@@ -38,6 +38,7 @@ export const trackState = () => {
   return { state: trackStateName, context: A ? A.state : 'none', muted: !on, gain: trackGain ? trackGain.gain.value : 0, level };
 };
 export const mute = v => { on = !v; if (out) out.gain.setTargetAtTime(on ? .8 : 0, A.currentTime, .05); };
+export const setMusic = v => { musicVol = clamp(v, 0, 1); if (!A) return; if (trackGain) trackGain.gain.setTargetAtTime(.52 * musicVol, A.currentTime, .08); if (music) music.gain.value = .30 * musicVol; };
 export const quiet = q => { if (A) q ? A.suspend() : A.resume(); };
 const set = (n, g, f) => { const t = A.currentTime; N[n].g.gain.setTargetAtTime(g, t, .06); if (f) N[n].b.frequency.setTargetAtTime(f, t, .08); };
 export function ride(b, wet, dead) {
@@ -58,6 +59,12 @@ export function play(n, x = 0) {
   else if (n === 'finish') [0, 4, 7, 11, 14, 19].forEach((s, i) => hit('triangle', 523 * 2 ** (s / 12), 523 * 2 ** (s / 12), .18, .9, out, t + i * .09));
   else if (n === 'horn') { for (const f of [392, 494]) hit('square', f, f * .97, .05, .42); }
   else if (n === 'tick') hit('triangle', 880, 880, .10, .08);
+  // the Frostline: a rising breath when it wakes, a bright chime when the board catches it, a chord when it lifts
+  else if (n === 'lineWake') { [0, 7, 12, 19, 24].forEach((s, i) => hit('sine', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), .075, 1.5, out, t + i * .10)); puff(4200, .5, .10, 1.4, out, t + .1, 'highpass'); }
+  else if (n === 'lineLink') { const f = x ? 784 : 659; hit('triangle', f, f, .11, .22); hit('sine', f * 1.5, f * 1.5, .055, .34, out, t + .02); puff(6200, .7, .05, .2, out, t, 'highpass'); }
+  else if (n === 'lineBreak') { hit('triangle', 440, 330, .10, .22); }
+  else if (n === 'lineHeld') { [0, 4, 7, 12].forEach((s, i) => hit('triangle', 523 * 2 ** (s / 12), 523 * 2 ** (s / 12), .16, .55, out, t + i * .065)); hit('sine', 110, 70, .6, .4); }
+  else if (n === 'linePerfect') { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => hit('triangle', 659 * 2 ** (s / 12), 659 * 2 ** (s / 12), .16, .8, out, t + i * .06)); hit('sine', 98, 60, .8, .55); puff(3600, .5, .16, 1.3, out, t, 'highpass'); }
 }
 // IV V iii vi: the turn of chords half of all opening songs are built on
 const CH = [[53, 57, 60, 64], [55, 59, 62, 64], [52, 55, 59, 62], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [48, 55, 59, 64], [48, 55, 60, 64]], BASS = [41, 43, 40, 45, 41, 43, 36, 48], TUNE = [[76, 0, 79, 0, 81, 79, 0, 76], [74, 0, 0, 79, 0, 74, 72, 0], [71, 0, 74, 0, 79, 0, 76, 74], [72, 0, 0, 76, 0, 72, 69, 0], [76, 0, 79, 0, 84, 83, 0, 79], [81, 0, 79, 0, 74, 0, 79, 0], [76, 0, 0, 72, 0, 0, 67, 0], [0, 0, 0, 0, 79, 81, 83, 0]];

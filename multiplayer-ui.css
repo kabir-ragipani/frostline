@@ -3,7 +3,7 @@
 #lobby{position:fixed;inset:0;z-index:1;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .2s}
 .friends.title:not(.shop) #lobby:not(.off){visibility:visible;opacity:1}
 .friends #title{opacity:0;visibility:hidden;pointer-events:none}
-#lobby .box{pointer-events:auto;position:absolute;top:50%;transform:translateY(-50%);max-height:calc(100% - 28px);right:max(14px,2vw,env(safe-area-inset-right,0px));width:min(452px,46vw);display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:26px;border:1px solid var(--line-2);background:linear-gradient(165deg,rgba(28,23,64,.9),rgba(8,8,20,.94));-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.12)}
+#lobby .box{pointer-events:auto;position:absolute;top:50%;transform:translateY(-50%);max-height:calc(100% - 28px);right:max(14px,2vw,env(safe-area-inset-right,0px));width:min(452px,46vw);display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:26px;border:1px solid var(--line-2);background:linear-gradient(165deg,rgba(20,42,74,.9),rgba(5,12,25,.94));-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.12)}
 #lobby .box::before{content:"";position:absolute;left:18px;top:0;width:84px;height:2px;border-radius:2px;background:var(--grad)}
 #lobby .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #lobby h2{display:flex;align-items:center;gap:9px;font:800 clamp(22px,3.2vh,28px)/1 var(--font-display);text-transform:uppercase;letter-spacing:.05em}
@@ -12,7 +12,7 @@
 #lobby [hidden]{display:none!important}
 #lobby .mid{min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;margin:0 -6px;padding:2px 6px;scrollbar-width:thin}
 #lobby .mid>*{flex:none}
-#lobby input{font:600 14px/1.2 var(--font-body);min-width:0;min-height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line-2);background:rgba(6,6,16,.7);color:var(--text);user-select:text;-webkit-user-select:text;pointer-events:auto;touch-action:manipulation;cursor:text}
+#lobby input{font:600 14px/1.2 var(--font-body);min-width:0;min-height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line-2);background:rgba(4,10,21,.7);color:var(--text);user-select:text;-webkit-user-select:text;pointer-events:auto;touch-action:manipulation;cursor:text}
 #lobby input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 #lobby .link{display:flex;gap:8px}
 #lobby .link input{flex:1;font-size:12.5px;text-overflow:ellipsis;color:var(--text-2)}
@@ -42,7 +42,7 @@
 
 /* names floating over friends */
 #tags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
-.tag{position:absolute;left:0;top:0;display:flex;gap:7px;align-items:baseline;white-space:nowrap;will-change:transform;padding:3px 10px 4px;border-radius:99px;background:rgba(10,9,24,.72);border:1px solid var(--line);font:700 11px/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.tag{position:absolute;left:0;top:0;display:flex;gap:7px;align-items:baseline;white-space:nowrap;will-change:transform;padding:3px 10px 4px;border-radius:99px;background:rgba(5,12,25,.72);border:1px solid var(--line);font:700 11px/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
 .tag[hidden]{display:none}
 .tag b{font:800 15px/1 var(--font-display);color:var(--c)}
 .tag i{font-style:normal;font-size:12px;color:var(--text-2)}
@@ -53,7 +53,7 @@
 /* standings after a friend race */
 #pl{list-style:none;padding:0;margin:10px 0 4px;display:grid;gap:6px;width:min(460px,calc(100vw - 48px))}
 #pl li{display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid transparent}
-#pl .me{background:rgba(255,176,32,.1);border-color:rgba(255,176,32,.45)}
+#pl .me{background:rgba(255,182,72,.1);border-color:rgba(255,182,72,.45)}
 #pl b{font:800 20px/1 var(--font-display);color:var(--c);min-width:1.2em}
 #pl span{font:600 15px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pl i{margin-left:auto;font:700 17px/1 var(--font-display);font-style:normal;font-variant-numeric:tabular-nums;color:var(--text-2)}

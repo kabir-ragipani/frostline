@@ -1,6 +1,6 @@
 // Puts it together: loads a road, draws each picture, listens to the keys.
 import { THREE, U, COMMON_F, WETNESS, mat, floor, clamp, mix, sst, sin, cos, abs, max, min, exp, hypot, rng, hex, D2R, ease, wob } from './graphics-utils.js?v=20270101.15';
-import { COURSES } from './course-data.js?v=20270101.15';
+import { COURSES } from './course-data.js?v=20270101.22';
 import { RHW, START, GATE, SPAN } from './course-path.js?v=20270101.15';
 import { skyMesh, full, CAM } from './sky-renderer.js?v=20270101.15';
 import { CLEAR } from './roadside-plants.js?v=20270101.15';
@@ -8,7 +8,7 @@ import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { autopilot } from './skate-game.js?v=20270101.15';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
-import * as snd from './sound-engine.js?v=20270101.16';
+import * as snd from './sound-engine.js?v=20270101.22';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
 import { quick } from './cloth-dynamics.js?v=20270101.15';
 import { Locker } from './wardrobe-ui.js?v=20270101.15';
@@ -22,8 +22,9 @@ import { Flakes } from './snow-effects.js?v=20270101.15';
 import { Friends, isCode } from './friend-racing.js?v=20270101.15';
 import { Phone } from './mobile-controls.js?v=20270101.15';
 import * as keys from './keyboard-controls.js?v=20270101.15';
-import { initPhoneController } from './phone-controller-host.js?v=20270101.15';
+import { initPhoneController } from './phone-controller-host.js?v=20270101.22';
 import { icon } from './ui-icons.js?v=20270101.15';
+import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.22';
 const $ = id => document.getElementById(id), kept = {}, store = { get(k) { try { return kept[k] ?? JSON.parse(localStorage.getItem('FROSTLINE-' + k)) ?? null; } catch (e) { return kept[k] ?? null; } }, set(k, v) { kept[k] = v; try { localStorage.setItem('FROSTLINE-' + k, JSON.stringify(v)); } catch (e) { } } };
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lite = coarse, FAR = lite ? 300 : 430;
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', stencil: false }); R.outputColorSpace = THREE.LinearSRGBColorSpace; R.info.autoReset = false;
@@ -31,9 +32,10 @@ const C = new THREE.PerspectiveCamera(62, 1, .12, 1500), MC = new THREE.Perspect
 const scene = new THREE.Scene(), sky = skyMesh(); scene.add(sky); scene.matrixWorldAutoUpdate = true;
 const mirror = { value: null }, res = { value: new THREE.Vector2(1, 1) };
 let scale = 1, main, mir, phone = null;   // phone: thumbs, tilting and how fine the picture is, on phones and tablets only
+let qualityMul = 1, steerK = 1, musicVol = 1;   // settings: picture sharpness, keyboard lean, theme volume
 const lens = new Lens(R, lite, calm), VEIL = new THREE.Color();
 function size() {
-  const w = innerWidth, h = innerHeight, d = phone ? phone.dots(w, h) : min(devicePixelRatio || 1, 1.75) * scale; const out = min(devicePixelRatio || 1, phone ? max(d, min(2, phone.q.d * 1.35)) : 2); R.setPixelRatio(1); R.setSize(Math.round(w * out), Math.round(h * out), false); const W = max(2, Math.round(w * d)), H = max(2, Math.round(h * d)); for (const t of [main, mir]) { t?.depthTexture?.dispose(); t?.dispose(); }
+  const w = innerWidth, h = innerHeight, d = phone ? phone.dots(w, h) : min(devicePixelRatio || 1, 1.75) * scale * qualityMul; const out = min(devicePixelRatio || 1, phone ? max(d, min(2, phone.q.d * 1.35)) : 2); R.setPixelRatio(1); R.setSize(Math.round(w * out), Math.round(h * out), false); const W = max(2, Math.round(w * d)), H = max(2, Math.round(h * d)); for (const t of [main, mir]) { t?.depthTexture?.dispose(); t?.dispose(); }
   main = lens.target(W, H, phone ? phone.q.ms : 4); lens.size(W, H, w / h); mir = new THREE.WebGLRenderTarget(W * (phone ? phone.q.mir : .66) | 0, H * (phone ? phone.q.mir : .66) | 0, { samples: coarse ? 0 : 4 }); mirror.value = mir.texture; res.value.set(W, H); C.aspect = w / h; C.updateProjectionMatrix(); frameOffset(); if (game && me && !busy) draw();
 }
 // who rides (me), who is raced (foe), and what both of them wear
@@ -46,6 +48,8 @@ if (!store.get('kabir-face-blue')) { store.set('who', 'alex'); store.set('look2-
 let who = WHO.includes(store.get('who')) ? store.get('who') : 'alex'; const crew = {}, other = () => who === 'alex' ? 'girl' : 'alex', wearing = Object.fromEntries(WHO.map(w => [w, sane(w, store.get('look2-' + w))]));
 let shop = null, mode = 'load', play = store.get('mode') === 'endless' ? 'endless' : 'race', course = COURSES.find(c => c.id === store.get('course')) || COURSES[0], path, world, game, me, foe, things, specks = new Specks(), skyT, sheetT, busy = false, flash = 0, veil = 0, paused = false, race = null, wild = null;
 const glow = new Glow(), flakes = new Flakes(lite); scene.add(specks.mesh, glow.mesh, flakes.mesh);
+// the Snow Surprise: the Frostline wakes in the snow, and what is made of it on this ride
+const frost = new Frostline(store); scene.add(frost.group); let runCov = 0, runFlow = 0, runBest = null, runHeld = 0;
 // on the opening and closing pictures she stands beside the words, not behind them
 const shift = { x: 0, y: 0 }, frameOffset = (dt = 0) => { const w = innerWidth, h = innerHeight, wide = w > h * 1.1, t = shop || net?.lobby && mode === 'title' ? wide ? [(min(452, w * (h > 520 ? .46 : .54)) + 20) / 2 / w, 0] : [0, (min(h * .56, 620) + 10) / 2 / h] : mode === 'title' ? wide ? [-.25, 0] : [0, .05] : mode === 'crash' && (game.endless || h < 520) ? wide ? [-.2, 0] : [0, .24] : mode === 'done' ? wide ? [-.17, .02] : [0, .20] : [0, 0], k = dt ? 1 - exp(-2.4 * dt) : 1; shift.x += (t[0] - shift.x) * k; shift.y += (t[1] - shift.y) * k; if (abs(shift.x) + abs(shift.y) > .001) C.setViewOffset(w, h, w * shift.x, h * shift.y, w, h); else if (C.view?.enabled) C.clearViewOffset(); };
 const tell = (t, f) => { $('loadt').textContent = t; $('bar').style.transform = `scaleX(${f})`; };
@@ -69,13 +73,13 @@ async function load(c, first) {
   tell('Finishing touches', .9); await rest(); const g = new Game(P, c); if (!me) { for (const w of [who, other()]) arrive(w, P); me = crew[who]; foe = crew[other()]; } use(race = { path: P, world: w, game: g, things: new Things(g, P), wetAt: wet }); drawMap(); busy = false; again(true); if (play === 'endless') ready(); tell('', 1); R.compile(scene, C);
 }
 // the race and the road without an end are two stages under one sky, and only one of them is in the picture
-function use(st) { if (world) scene.remove(world.group, things.group); ({ path, world, game, things, wetAt } = st); scene.add(world.group, things.group); me.path = foe.path = path; }
+function use(st) { if (world) scene.remove(world.group, things.group); ({ path, world, game, things, wetAt } = st); scene.add(world.group, things.group); me.path = foe.path = path; frost.setup(path, course, flToday()); }
 // the road without an end is built when it is first asked for, and then used again for every ride: each one gets a road of its own
 function ready() {
   if (!race || wild?.set) return; if (!wild) { const P = new Endless(course), w = new World(R, P, course, sheetT.texture, mirror, res, lite, landT), g = new Game(P, course), wet = puddles(P); wild = { path: P, world: w, game: g, things: new Things(g, P), wetAt: wet.at, wet }; }
   const { path: P, world: w } = wild, first = !w.chunks.length; P.restart(window.__seed ?? (Math.random() * 2 ** 31 | 0)); w.restart(); w.grow(START, FAR); wild.game.reset(); wild.wet.clear(); if (first) for (const g of [w.group, wild.things.group]) R.compile(g, C, scene); wild.set = true;
 }
-function again(title) { game.fair = !title; game.reset(); if (title) for (const c of game.cars) c.off = true; things.reset(game); me.reset(); foe.reset(); specks.list.length = 0; hintJ = hintS = false; for (const id of ['end', 'crash', 'hold']) $(id).classList.add('off'); paused = false; pop(''); held = null; veil = 0; shown = 0; best = record(course, 'p'); beaten = 0; flash = title ? 1 : .55; if (!title) { game.opening = false; mode = 'ride'; dress('ride'); phone?.begin(); if (!store.get('rode')) $('tip').classList.remove('off'); } }
+function again(title) { game.fair = !title; game.reset(); if (title) for (const c of game.cars) c.off = true; things.reset(game); me.reset(); foe.reset(); specks.list.length = 0; runCov = runFlow = runHeld = 0; runBest = null; frost.reset({ endless: !!game.endless, finish: game.endless ? 0 : path.finish, enabled: !title && !(net && net.on) }); hintJ = hintS = false; for (const id of ['end', 'crash', 'hold']) $(id).classList.add('off'); paused = false; pop(''); held = null; veil = 0; shown = 0; best = record(course, 'p'); beaten = 0; flash = title ? 1 : .55; if (!title) { game.opening = false; mode = 'ride'; dress('ride'); phone?.begin(); if (!store.get('rode')) $('tip').classList.remove('off'); } }
 function title() { mode = 'title'; if (later) { use(race); choose(later); later = null; } use(race); again(true); game.opening = true; dress('title'); $('tip').classList.add('off'); frameOffset(); cards(); }
 function start() { if (busy || shop || net.on) return; if (phone && !phone.first(start)) { snd.wake(); return; } begin(); }
 // LIGHTNING flow: Ride = laptop fullscreen console + QR for the phone controller,
@@ -101,7 +105,7 @@ function arrive(w, P = path) { crew[w] = new Rider(w, P, wearing[w]); scene.add(
 async function call(w) { if (crew[w]) return true; try { await people(() => {}, wearing, [w]); } catch (e) { return false; } if (!crew[w]) { arrive(w); crew[w].group.visible = false; } return true; }
 async function pick(w) { if (!await call(w) || !await call(w === 'alex' ? 'girl' : 'alex')) return false; if (mode === 'title') choose(w); else later = w; return true; }
 let later = null;   // she came while somebody was riding: she steps in when the menu is back
-function choose(w) { for (const k in crew) crew[k].group.visible = false; who = w; store.set('who', w); me = crew[who]; foe = crew[other()]; me.path = foe.path = path; me.group.visible = true; me.thin(0); me.reset(); foe.reset(); }
+function choose(w) { for (const k in crew) crew[k].group.visible = false; who = w; store.set('who', w); me = crew[who]; foe = crew[other()]; me.path = foe.path = path; me.group.visible = true; me.thin(0); me.reset(); foe.reset(); if (mode === 'title') cards(); paintRider(); }
 const locker = new Locker($('shop'), { who: () => who, look: w => wearing[w], tick: () => { snd.wake(); snd.play('tick'); }, pick, focus: t => { shop = t; eye.az = null; flipT = 1.6; }, done: () => leave(),
   save: async (w, o) => { const now = wearing[w] = sane(w, o); const ok = await crew[w].wear(now); if (ok) store.set('look2-' + w, now); else if (ok === false && wearing[w] === now) wearing[w] = { ...crew[w].outfit }; return ok; } });
 function enter() { if (busy || mode !== 'title') return; snd.wake(); snd.play('tick'); eye.on = 0; dress('title shop'); locker.open(); }
@@ -131,7 +135,7 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if 
 addEventListener('keyup', e => { const k = keys.act(e.code); if (k) key[k] = false; if (e.key === 'Meta') for (const n in key) key[n] = false; }); addEventListener('blur', () => { for (const k in key) key[k] = false; if (mode === 'ride' && !window.__keep && !net?.on) pause(true); });
 let muted = store.get('mute') || false;
 const paintSound = () => { for (const b of [$('snd'), $('hs'), $('holdSound')]) if (b) { b.setAttribute('aria-pressed', String(!muted)); b.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on'); } const l = $('sndLabel'); if (l) l.textContent = muted ? 'Off' : 'On'; };
-const sound = () => { muted = !muted; store.set('mute', muted); snd.mute(muted); paintSound(); };
+const sound = () => { muted = !muted; store.set('mute', muted); snd.mute(muted); paintSound(); syncSettings(); };
 $('snd').onclick = sound; snd.mute(muted); paintSound();
 addEventListener('click', e => { if (e.detail && document.activeElement?.tagName !== 'INPUT') document.activeElement?.blur?.(); }); $('ride').onclick = rideFlow; $('shopb').onclick = enter; $('again').onclick = start; $('retry').onclick = start; for (const b of document.querySelectorAll('.menu')) b.onclick = () => { snd.quiet(false); if (net.on) { net.menu(false); if (net.room?.host) net.home(); else net.leave(); return; } title(); }; $('go').onclick = () => { if (net.on) net.menu(false); else pause(false); }; $('over').onclick = start; $('holdRestart').onclick = () => { if (net.on) return; snd.play('tick'); start(); }; $('holdSound').onclick = sound; $('hs').onclick = sound; $('loadRetry').onclick = () => location.reload(); $('pz').onclick = () => pause(true); $('pz').onpointerdown = e => { if (e.pointerType !== 'mouse') { e.preventDefault(); pause(true); } };
 document.addEventListener('visibilitychange', () => { if (window.__keep) return; if (document.hidden) { if (mode === 'ride' && !net?.on) pause(true); else snd.quiet(true); } else if (!paused) snd.quiet(false); });
@@ -157,6 +161,7 @@ function cards() {
     b.onclick = () => { if (busy) return; if (c === course) return start(); snd.play('tick'); load(c).then(title); };
     return b;
   }));
+  flCards();
 }
 const num = n => Math.round(n).toLocaleString(), far = m => m < 1000 ? floor(max(0, m)) + ' m' : (floor(m / 100) / 10).toFixed(1) + ' km', ridden = s => max(0, s - START * clamp((GATE - s) / (GATE - START)));   // ridden: metres from the start, so that the first gate reads 1.0 km
 const clock = t => { t = Math.round(t * 10) / 10; const m = t / 60 | 0, s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
@@ -172,14 +177,76 @@ function events() {
     else if (n === 'gate') { pop('Checkpoint ' + e[1], '+' + num(e[2]), 'trick'); snd.play('finish'); }
     else if (n === 'crash') { const v = game.crash; me.tumble(v.vel, v.spin, v.s); snd.play('crash'); mode = 'crash'; dress('crash'); const w = WHY[e[1]] || WHY.edge; pop(''); $('cw').textContent = w[0]; $('cy').textContent = (course.snow ? w[1].replace('white line', 'orange line') : w[1]).replace('{t}', keys.name('t')); if (game.endless) tally(ridden(v.s)); else if (net.racing) { net.menu(false); $('cs').textContent = 'Back in the race shortly.'; } else $('cs').textContent = num(game.score) + ' points, ' + Math.round(clamp((v.s - START) / (path.finish - START)) * 100) + '% complete'; $('tip').classList.add('off'); burst(v); crashT = 0; goQ = false; say(w[0] + ' ' + (game.endless ? num(game.score) + ' points.' : $('cy').textContent)); }
     else if (n === 'finish' && net.racing) { mode = 'done'; doneT = 0; net.menu(false); dress('done'); snd.play('finish'); say(net.finish() + ' Final time: ' + clock(game.done.t)); }
-    else if (n === 'finish') { mode = 'done'; doneT = 0; dress('done'); snd.play('finish'); const d = game.done, b = record(course, 't'), rec = !b || d.t < b.t; if (rec) store.set('best2-' + course.id, { t: d.t, p: Math.round(game.score) }); $('ew').textContent = d.won ? `You beat ${NAMES[other()]}!` : NAMES[other()] + ' wins!'; $('et').textContent = clock(d.t); $('etn').textContent = rec ? 'New best time' : 'Best time: ' + clock(b.t); $('ep').textContent = Math.round(game.score).toLocaleString(); $('epn').textContent = d.bonus ? 'pts +' + d.bonus.toLocaleString() + ' speed bonus' : 'points'; $('en').textContent = game.jumps; $('enn').textContent = game.jumps === 1 ? 'trick landed' : 'tricks landed'; say($('ew').textContent + ' Final time: ' + clock(d.t)); store.set('rode', 1); }
+    else if (n === 'finish') { mode = 'done'; doneT = 0; dress('done'); snd.play('finish'); const d = game.done, b = record(course, 't'), rec = !b || d.t < b.t; if (rec) store.set('best2-' + course.id, { t: d.t, p: Math.round(game.score) }); $('ew').textContent = d.won ? `You beat ${NAMES[other()]}!` : NAMES[other()] + ' wins!'; $('et').textContent = clock(d.t); $('etn').textContent = rec ? 'New best time' : 'Best time: ' + clock(b.t); $('ep').textContent = Math.round(game.score).toLocaleString(); $('epn').textContent = d.bonus ? 'pts +' + d.bonus.toLocaleString() + ' speed bonus' : 'points'; $('en').textContent = game.jumps; $('enn').textContent = game.jumps === 1 ? 'trick landed' : 'tricks landed'; say($('ew').textContent + ' Final time: ' + clock(d.t)); store.set('rode', 1); flResult('end'); }
     else snd.play(n, 1); if (n === 'land') splash(1); if (n === 'pop') { splash(.5); hintJ = true; if ($('pop').className.includes('warn')) pop(''); } }
   game.events.length = 0;
 }
+// ---------- the Frostline: what the line says, what it pays, and what the screen shows
+function recordLine(d) {
+  flRecord(store, { score: d.score, cov: d.cov, held: d.held });
+  const p = flLoad(store), r = flRank(p.total), t = flToday();
+  if ($('jamStreak')) { $('jamStreak').textContent = p.streak > 0 ? p.streak + '-day streak' : 'New streak today'; $('jamStreak').classList.toggle('on', p.streak > 0); }
+  if ($('jamBest')) $('jamBest').textContent = num(p.day.best);
+  if ($('jamRank')) { $('jamRank').textContent = r.name; $('jamRankBar').style.transform = 'scaleX(' + r.frac.toFixed(3) + ')'; $('jamRankNext').textContent = r.next ? r.next : 'the summit'; }
+  $('jamName').textContent = t.name;
+}
+function lineEvents() {
+  for (const e of frost.events) {
+    if (e[0] !== 'line') continue; const n = e[1], d = e[2] || {};
+    if (n === 'wake') { pop('THE LINE IS WAKING', 'Ride the light', 'frost-wake'); snd.play('lineWake'); }
+    else if (n === 'link') snd.play('lineLink', 1);
+    else if (n === 'relink') snd.play('lineLink', 0);
+    else if (n === 'break') snd.play('lineBreak');
+    else if (n === 'done') {
+      runCov = max(runCov, d.cov); runFlow += d.score; if (!d.missed && d.held) runHeld++;
+      if (d.perfect) { pop('PERFECT LINE', '+' + num(d.score) + ' flow', 'frost-perfect'); flash = max(flash, .42); snd.play('linePerfect'); }
+      else if (d.held) { pop('HELD THE LINE', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); snd.play('lineHeld'); }
+      else if (!d.missed) { pop('THE LINE SLIPPED', 'Catch it again', 'warn'); snd.play('lineBreak'); }
+      if (!d.missed) { if (!runBest || d.cov > runBest.cov) runBest = d; recordLine(d); }
+    }
+  }
+}
+function flHud() {
+  const h = frost.hud, el = $('flHud'); if (!el) return;
+  if (!h.on || mode !== 'ride') { if (!el.classList.contains('off')) el.classList.add('off'); return; }
+  el.classList.remove('off'); el.classList.toggle('lit', h.lit); el.classList.toggle('wake', h.phase === 'wake'); el.classList.toggle('lift', h.phase === 'lift');
+  if (h.phase !== 'lift') $('tip').classList.add('off');
+  $('flName').textContent = h.phase === 'wake' ? 'The line is waking' : h.name;
+  $('flFill').style.transform = 'scaleX(' + (h.pct || 0).toFixed(3) + ')';
+  $('flPct').textContent = Math.round((h.pct || 0) * 100) + '%';
+  const hint = $('flHint'); hint.textContent = h.hint || '';
+  hint.dataset.dir = h.lit ? 'on' : h.dir ? String(h.dir) : '0';
+}
+function flResult(which) {
+  const box = $(which + 'Frost'); if (!box) return;
+  const p = flLoad(store), t = flToday(), r = flRank(p.total), cov = runBest ? runBest.cov : 0, sc = runBest ? runBest.score : 0;
+  box.classList.toggle('empty', !runBest);
+  $(which + 'Pct').textContent = Math.round(cov * 100) + '%';
+  $(which + 'Score').textContent = num(sc);
+  $(which + 'Tag').textContent = !runBest ? 'The line was not held' : runBest.perfect ? 'Perfect line · ' + t.name : runBest.held ? 'Held the line · ' + t.name : 'The line slipped away';
+  $(which + 'Streak').textContent = p.streak > 0 ? p.streak + '-day streak · ' + r.name : 'Rank · ' + r.name;
+}
+function flCards() {
+  const p = flLoad(store), t = flToday(), r = flRank(p.total);
+  if (!$('jamName')) return;
+  $('jamName').textContent = t.name; $('jamBest').textContent = num(p.day.best);
+  $('jamStreak').textContent = p.streak > 0 ? p.streak + '-day streak' : 'New streak today'; $('jamStreak').classList.toggle('on', p.streak > 0);
+  $('jamRank').textContent = r.name; $('jamRankBar').style.transform = 'scaleX(' + r.frac.toFixed(3) + ')'; $('jamRankNext').textContent = r.next || 'the summit';
+}
+function shareResult() {
+  const p = flLoad(store), t = flToday(), cov = runBest ? Math.round(runBest.cov * 100) : 0, sc = runBest ? num(runBest.score) : 0;
+  const text = 'FROSTLINE · Snow Surprise — I held ' + cov + '% of today’s Frostline “' + t.name + '” for ' + sc + ' flow' + (p.streak > 1 ? ' and a ' + p.streak + '-day streak' : '') + '. Can you ride the line?';
+  const done = () => { pop('COPIED', 'Paste your line anywhere', 'frost-held'); };
+  if (navigator.share) navigator.share({ title: 'FROSTLINE', text }).catch(() => { navigator.clipboard?.writeText(text).then(done, () => { }); });
+  else navigator.clipboard?.writeText(text).then(done, () => { });
+}
+for (const id of ['shareEnd', 'shareCrash']) { const b = $(id); if (b) b.onclick = () => { snd.play('tick'); shareResult(); }; }
+
 // the end of a ride without an end: what she made of it, and what there is to beat
 function tally(d) {
   const p = Math.round(game.score), old = record(course, 'p'), rec = !old || p > old.p; if (rec) store.set('endless-' + course.id, { p, d: Math.round(d) }); if (d > 600) store.set('rode', 1);
-  $('rp').textContent = num(p); $('rpn').textContent = rec ? 'New record!' : 'points'; $('rpn').className = rec ? 'new' : ''; $('rd').textContent = far(d); $('rt').textContent = game.jumps; $('rtn').textContent = game.jumps === 1 ? 'trick landed' : 'tricks landed'; $('rb').textContent = old ? num(old.p) : ''; $('rbn').textContent = rec ? 'Previous best' : 'Best score'; $('rb').parentNode.hidden = !old;
+  $('rp').textContent = num(p); $('rpn').textContent = rec ? 'New record!' : 'points'; $('rpn').className = rec ? 'new' : ''; $('rd').textContent = far(d); $('rt').textContent = game.jumps; $('rtn').textContent = game.jumps === 1 ? 'trick landed' : 'tricks landed';   $('rb').textContent = old ? num(old.p) : ''; $('rbn').textContent = rec ? 'Previous best' : 'Best score'; $('rb').parentNode.hidden = !old;
+  flResult('cre');
 }
 // ---------- water, dust and petals
 // where the road is wet: asked of the graphics chip once per road, metre by metre, so that spray flies exactly where the puddles are drawn
@@ -262,6 +329,7 @@ function hud(dt) {
   else { $('time').textContent = clock(game.time); const gap = game.r.s - b.s, a = $('gap'); a.textContent = net.racing ? net.hud() : abs(gap) < 1.5 ? 'side by side' : NAMES[other()] + ' ' + Math.round(abs(gap)) + ' m ' + (gap > 0 ? 'ahead' : 'behind'); mapF(b.s, $('me')); if (net.racing) { const L = net.riders; ['mr', 'mr2'].forEach((id, i) => { const m = L[i], e = $(id); e.style.display = m ? '' : 'none'; if (m) { mapF(m.s, e); e.style.fill = ['#ffc531', '#ff6b4a', '#3fd8ff'][m.seat]; } }); } else mapF(game.r.s, $('mr')); }
    $('el').style.opacity = mode === 'ride' && b.u < 0 ? game.edge : 0; $('er').style.opacity = mode === 'ride' && b.u > 0 ? game.edge : 0;
   if (popT > 0 && (popT -= dt) <= 0) $('pop').className = 'hud off';
+  flHud();
   if (mode === 'ride' && !store.get('rode')) { if (game.time > 7) $('tip').classList.add('off'); const t = game.things.find(t => !t.gone && t.s > b.s && t.s - b.s < b.v * 1.15 && abs(b.u - t.u) < t.w + .5); if (!hintJ && t) { hintJ = true; pop(coarse ? 'Swipe up!' : 'Press ' + keys.name('j'), 'to jump the obstacle', 'warn'); } const k = abs(path.curve(b.s + b.v * 1.2)); if (!hintS && !b.air && k * b.v * b.v > 7.5 && popT < .5) { hintS = true; pop(coarse ? 'Slide!' : 'Hold ' + keys.name('s'), coarse ? 'Hold left to slide.' : 'to slide through the turn.', 'warn'); } }
 }
 // the road without an end is kept going: land ahead, puddles ahead, and at every fourth gate the world is measured from a new point. everything in it moves at once, so nothing moves in the picture.
@@ -273,11 +341,12 @@ function onward(dt) {
   world.grow(s, FAR); wild.wet.step(s); const g = Math.round(s / GATE) * GATE, x = g - s, big = g % SPAN === 0; if (g && x > -1.5) veil = max(veil, big && !game.b.leap ? .94 * sst(calm ? 22 : 13, 0, x) : calm ? 0 : .30 * sst(8, 0, x));
 }
 export function tick(dt, drawIt = true) {
-  if (busy || !game) return; const b = game.b, inp = mode === 'title' ? { ...autopilot(b, game), tuck: false } : { steer: (key.r ? 1 : 0) - (key.l ? 1 : 0), slide: !!key.s, tuck: !!key.t, jump: jumpQ > 0 }; if (phone && mode === 'ride') { inp.steer = clamp(inp.steer + phone.step(dt), -1, 1); inp.hold = phone.hold; } if (pad?.connected && mode === 'ride') { inp.steer = clamp(inp.steer + pad.state.steer, -1, 1); inp.tuck = inp.tuck || pad.state.tuck; inp.slide = inp.slide || pad.state.slide; inp.hold = inp.hold || pad.state.jump; if (pad.edges.jump) { inp.jump = true; jumpQ = .16; } if (pad.edges.surge) inp.power = true; pad.edges.jump = pad.edges.surge = false; } if (window.__bot && mode === 'ride') Object.assign(inp, autopilot(b, game), window.__bot === true ? {} : window.__bot); jumpQ = max(0, jumpQ - dt); if (shop === 'board' && !calm) { flipT += dt; if (flipT > 2.6 && !b.air && b.slide < .1) { flipT = 0; inp.jump = true; } }
+  if (busy || !game) return; const b = game.b, inp = mode === 'title' ? { ...autopilot(b, game), tuck: false } : { steer: ((key.r ? 1 : 0) - (key.l ? 1 : 0)) * steerK, slide: !!key.s, tuck: !!key.t, jump: jumpQ > 0 }; if (phone && mode === 'ride') { inp.steer = clamp(inp.steer + phone.step(dt), -1, 1); inp.hold = phone.hold; } if (pad?.connected && mode === 'ride') { inp.steer = clamp(inp.steer + pad.state.steer, -1, 1); inp.tuck = inp.tuck || pad.state.tuck; inp.slide = inp.slide || pad.state.slide; inp.hold = inp.hold || pad.state.jump; if (pad.edges.jump) { inp.jump = true; jumpQ = .16; } if (pad.edges.surge) inp.power = true; pad.edges.jump = pad.edges.surge = false; } if (window.__bot && mode === 'ride') Object.assign(inp, autopilot(b, game), window.__bot === true ? {} : window.__bot); jumpQ = max(0, jumpQ - dt); if (shop === 'board' && !calm) { flipT += dt; if (flipT > 2.6 && !b.air && b.slide < .1) { flipT = 0; inp.jump = true; } }
   if (mode === 'title' && (b.s > path.finish - 80 || game.crash)) again(true); if (mode === 'done') { const was = doneT; doneT += dt; if (was < 1.3 && doneT >= 1.3) $(net.racing ? 'place' : 'end').classList.remove('off'); if (doneT > 22 && net.racing) { const e = net.tick(net.dt || dt); net.traffic(e); net.tell(e, inp); net.ride(dt, 0); return; } if (doneT > 25 && !net.racing) { snd.ride(b, wetNow, true); return; } }
   if (mode === 'crash') { const was = crashT; crashT += dt; if (was < .65 && crashT >= .65) $('crash').classList.remove('off'); if (net.racing && crashT > 1.9) { net.rise(); goQ = false; $('crash').classList.add('off'); mode = 'ride'; dress('ride'); flash = .5; } else if (goQ && crashT > .75) { goQ = false; start(); return; } }
   // time thickens a little at the top of a jump, and in the first moment of a fall
   const held_ = net.racing && net.held2; if (held_) { inp.steer = 0; inp.slide = inp.tuck = inp.jump = false; } const want = net.racing ? 1 : b.air && !game.crash ? mix(1, shop === 'board' ? .34 : .62, sst(.10, .34, b.air.t) * (1 - sst(.58, .86, b.air.t))) : game.crash ? mix(.34, 1, sst(.15, 1.0, game.crash.t)) : 1; game.slow = ease(game.slow, want, 11, dt); let d = dt * game.slow; U.uTime.value += d; if (net.racing) { const e = net.tick(net.dt || dt); if (net.waiting) inp.jump = false; d = e; if (!game.done) game.time = max(0, net.clock - d); }
+  frost.tick(d, { game, b, mode, inp }); lineEvents();
   const still_ = net.racing && net.waiting, dv = net.racing ? min(dt, .05) : d; let left = d; while (left > 1e-5) { const h = min(left, 1 / 90); if (b.air && b.air.t < .82) jumpQ = 0; game.step(h, inp); left -= h; events(); if (mode === 'title') game.shake = 0; } b.edgeNoise = game.edge; if (game.endless && mode === 'ride') onward(dt);
   if (game.crash && me.rag) { fence(world, me.rag); world.hold?.(me.rag); }
   const sh = max(b.strain, game.edge); if (game.crash && me.rag) me.sprawl(dv); else me.ride(mode === 'title' ? { ...b.pose(sh), wind: 13 } : still_ ? { ...b.pose(0), v: 0, push: 0 } : b.pose(sh), dv); if (net.on) { net.ride(d, dv); if (net.racing) net.tell(dt, inp); } else if (!game.endless) foe.ride(game.r.pose(), d); things.ground.value.copy(me.ground.value); world.ground.value.copy(me.ground.value); things.update(dv); glow.step(dt, me, pack().map(q => q.rider), course.kind === 'sky'); if (!still_) fly(dv); if (mode !== 'ride') frameOffset(dt); CLEAR.value = mode === 'crash' ? min(1, CLEAR.value + dt * 2) : 0; specks.step(dv); game.camera(dt, C, me, calm, innerHeight > innerWidth); if (shop) fitting(dt); flakes.step(dt, C, !!course.snow); snd.ride(b, wetNow, mode === 'crash' || mode === 'title'); rush = ease(rush, sst(21, 31, b.v) * (mode === 'ride' ? 1 : 0), 3, dt); flash = max(0, flash - dt * 1.7); veil = max(0, veil - dt * (calm ? 1.1 : 1.8)); hud(dt); if (drawIt) draw(); if (net.on) net.tags(C, (mode === 'ride' || mode === 'title' || mode === 'crash') && !shop);
@@ -291,7 +360,56 @@ let lost = false; $('c').addEventListener('webglcontextlost', e => { e.preventDe
 net = new Friends({ scene, snd, store, path: () => path, game: () => game, world: () => world, me: () => me, course: () => course, busy: () => busy, mode: () => mode, who: () => who, look: () => wearing[who], shopping: () => !!shop, shut: () => { shop = null; }, wardrobe: () => enter(), pop: (...a) => pop(...a), load: i => load(COURSES[i]).then(() => { title(); if (shop) dress('title shop'); }), ride: () => { snd.wake(); snd.quiet(false); game.net = null; use(race); again(false); $('tip').classList.add('off'); frameOffset(); }, menu: () => { $('mr').style.fill = ''; $('mr').style.display = ''; $('mr2').style.display = 'none'; me.thin(0); shop = null; title(); } });
 $('mates').onclick = () => { if (busy) return; snd.wake(); if (phone && !phone.first(() => $('mates').onclick())) return; snd.play('tick'); net.host(); };
 const invited = () => { const c = location.hash.match(/^#join=([A-Z0-9]+)$/)?.[1]; if (c && isCode(c) && net.room?.code !== c) { if (busy) return setTimeout(invited, 300); if (mode !== 'title') title(); if (shop) { shop = null; dress('title'); } net.join(c); phone?.meet(); } }; addEventListener('hashchange', invited); addEventListener('pagehide', () => net.room?.close());
-window.FROSTLINE = { get net() { return net; },  tick, pick, enter, leave, get shop() { return shop; }, get who() { return who; }, get crew() { return crew; }, get foe() { return foe; }, scene, THREE, draw, sane, dice, LOOKS, wearing, setMode, get play() { return play; }, get world() { return world; }, get things() { return things; }, get wild() { return wild; }, get veil() { return veil; },  get game() { return game; }, get mode() { return mode; }, get girl() { return me; }, C, R, start, title, load: i => load(COURSES[i]).then(title), get path() { return path; }, specks, get wet() { return wetNow; } };
+// ---------- the home screen: who rides, today's Frostline, how it works
+function paintRider() { const n = $('riderName'); if (n) n.textContent = NAMES[who]; }
+let riderBusy = false;
+async function cycleRider(d) {
+  if (riderBusy || busy || mode !== 'title' || shop) return;
+  const i = WHO.indexOf(who), w = WHO[(i + d + WHO.length) % WHO.length];
+  riderBusy = true; snd.wake(); snd.play('tick');
+  const ok = await pick(w); riderBusy = false;
+  if (ok) { paintRider(); snd.play('tick'); }
+}
+$('riderPrev').onclick = () => cycleRider(-1);
+$('riderNext').onclick = () => cycleRider(1);
+const openHow = () => { snd.wake(); snd.play('tick'); $('jamHow').classList.remove('off'); $('jamHowClose').focus({ preventScroll: true }); };
+const closeHow = () => { $('jamHow').classList.add('off'); };
+$('jamCard').onclick = openHow;
+$('jamHowClose').onclick = closeHow;
+$('jamHowOk').onclick = closeHow;
+$('jamHowRide').onclick = () => { closeHow(); if (!busy && !shop) rideFlow(); };
+$('jamHow').addEventListener('pointerdown', e => { if (e.target === $('jamHow')) closeHow(); });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !$('jamHow').classList.contains('off')) closeHow(); }, true);
+
+// ---------- settings: sound, music, picture, steering, keys, reset
+const QUAL = { fast: .78, auto: 1, sharp: 1.12 };
+function syncSettings() {
+  if (!$('set')) return;
+  $('setSound').setAttribute('aria-checked', String(!muted)); $('setSoundTxt').textContent = muted ? 'Off' : 'On';
+  const mark = (id, v) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
+  mark('setMusic', String(musicVol)); mark('setQual', store.get('quality') || 'auto'); mark('setSteer', String(steerK));
+}
+const openSet = () => { if (busy || shop) return; snd.wake(); snd.play('tick'); syncSettings(); $('setNote').textContent = ''; $('set').classList.remove('off'); $('setDone').focus({ preventScroll: true }); };
+const closeSet = () => { $('set').classList.add('off'); const b = $('setReset'); b.classList.remove('armed'); b.querySelector('span').textContent = 'Reset progress'; };
+$('setb').onclick = openSet;
+$('setClose').onclick = () => { snd.play('tick'); closeSet(); };
+$('setDone').onclick = () => { snd.play('tick'); closeSet(); };
+$('set').addEventListener('pointerdown', e => { if (e.target === $('set')) closeSet(); });
+$('setSound').onclick = () => { snd.play('tick'); sound(); };
+for (const b of $('setMusic').querySelectorAll('button')) b.onclick = () => { musicVol = +b.dataset.v; store.set('musicVol', musicVol); snd.setMusic(musicVol); snd.play('tick'); syncSettings(); };
+for (const b of $('setQual').querySelectorAll('button')) b.onclick = () => { qualityMul = QUAL[b.dataset.v] ?? 1; store.set('quality', b.dataset.v); scale = 1; size(); snd.play('tick'); syncSettings(); $('setNote').textContent = 'Picture set to ' + b.textContent + '.'; };
+for (const b of $('setSteer').querySelectorAll('button')) b.onclick = () => { steerK = +b.dataset.v; store.set('steerK', steerK); snd.play('tick'); syncSettings(); $('setNote').textContent = 'Steering set to ' + b.textContent + '.'; };
+let resetArmed = 0;
+$('setReset').onclick = () => {
+  const btn = $('setReset');
+  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); btn.classList.add('armed'); btn.querySelector('span').textContent = 'Tap again to erase everything'; $('setNote').textContent = 'This clears best times, wardrobe, streaks and settings on this device.'; return; }
+  try { for (const k of Object.keys(localStorage)) if (k.indexOf('FROSTLINE-') === 0) localStorage.removeItem(k); } catch (e) { }
+  $('setNote').textContent = 'Progress cleared. Reloading…';
+  setTimeout(() => location.reload(), 450);
+};
+{ const q = store.get('quality'); qualityMul = QUAL[q] ?? 1; const s = Number(store.get('steerK')); steerK = Number.isFinite(s) && s > 0 ? clamp(s, .6, 1.4) : 1; const m = Number(store.get('musicVol')); musicVol = store.get('musicVol') !== null && Number.isFinite(m) ? clamp(m, 0, 1) : 1; snd.setMusic(musicVol); syncSettings(); }
+
+window.FROSTLINE = { get net() { return net; },  tick, pick, enter, leave, get shop() { return shop; }, get who() { return who; }, get crew() { return crew; }, get foe() { return foe; }, scene, THREE, draw, sane, dice, LOOKS, wearing, setMode, get play() { return play; }, get world() { return world; }, get things() { return things; }, get wild() { return wild; }, get veil() { return veil; },  get game() { return game; }, get mode() { return mode; }, get girl() { return me; }, C, R, start, title, load: i => load(COURSES[i]).then(title), get path() { return path; }, specks, get wet() { return wetNow; }, get frost() { return frost; } };
 let padAutoPaused = false;
 const pad = initPhoneController({
   onKeyboard: () => { padPending = false; goFullscreen(); start(); },

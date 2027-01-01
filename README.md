@@ -53,7 +53,7 @@ game's Controls screen.
 ## Courses
 
 - **Snow Run** — First Snow. A quiet village under fresh snow. (Default)
-- **Night Ride** — Aurora Drive. Streetlights above the city.
+- **Night Ride** — Aurora Drive. Northern lights and snow above the city.
 
 ## Riders
 
@@ -62,8 +62,19 @@ game's Controls screen.
 - **Krish** — white tee and green jacket
 - **Mikasa** — pink and black, pink hair
 
+## The Frostline (Snow Surprise)
+
+Something wakes in the snow ahead: a seam of light — today's line, the
+same for everybody and new every morning — draws itself down the road
+in long S-curves. Carve onto it to link: it pulls you forward, fills
+the flow meter, and scores every metre. Leave it and it goes dark.
+Hold it to the end and it lifts into a wall of aurora with a bonus and
+a speed surge. Daily line names, streaks, ranks, best coverage, and a
+shareable result keep the line worth chasing tomorrow.
+
 ## Features
 
+- The Frostline daily Snow Surprise event on both courses
 - Race vs. Sara and endless game modes
 - Two courses: Snow Run and Night Ride
 - Character and skateboard wardrobe for all four riders
@@ -77,5 +88,5 @@ game's Controls screen.
 - `index.html` - main game (laptop console screen)
 - `controller.html` - phone controller (controller only, no game)
 - `js/` - game systems, rendering, controller transport
-- `assets/` - favicon, fonts, and vendor files
+- `assets/` - logo, favicon, fonts, theme music, and vendor files
 - `cars/`, `skaters/`, `tex/`, and `fx/` - game resources

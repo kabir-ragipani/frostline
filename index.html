@@ -2,26 +2,46 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#0A0A14">
+  <meta name="theme-color" content="#050D1B">
+  <meta name="description" content="FROSTLINE — snow skate racing. Ride the line, find your flow. Winter Jam: the Frostline wakes in the snow.">
   <title>FROSTLINE — Snow Skate Racing</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="fonts.css?v=20270101.15">
-  <link rel="stylesheet" href="game-theme.css?v=20270101.15">
-  <link rel="stylesheet" href="multiplayer-ui.css?v=20270101.15">
-  <link rel="stylesheet" href="touch-controls.css?v=20270101.15" media="(pointer: coarse)">
-  <link rel="stylesheet" href="pairing.css?v=20270101.15">
+  <link rel="apple-touch-icon" href="assets/logo-mark.png">
+  <link rel="stylesheet" href="fonts.css?v=20270101.22">
+  <link rel="stylesheet" href="game-theme.css?v=20270101.22">
+  <link rel="stylesheet" href="multiplayer-ui.css?v=20270101.22">
+  <link rel="stylesheet" href="touch-controls.css?v=20270101.22" media="(pointer: coarse)">
+  <link rel="stylesheet" href="pairing.css?v=20270101.22">
 </head>
 <body class="load">
 
   <!-- FROSTLINE icon set: one inline sprite, one stroke weight, one corner radius. -->
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="mk-ice" gradientUnits="userSpaceOnUse" x1="12" y1="14" x2="54" y2="52">
+        <stop offset="0" stop-color="#F8FDFF"/><stop offset="0.45" stop-color="#A5E0FF"/><stop offset="1" stop-color="#8C7BFF"/>
+      </linearGradient>
+      <linearGradient id="mk-sun" gradientUnits="userSpaceOnUse" x1="2" y1="0" x2="62" y2="0">
+        <stop offset="0" stop-color="#FFE7B4"/><stop offset="0.45" stop-color="#FFC163"/><stop offset="1" stop-color="#FF8F33"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-mark" viewBox="0 0 64 64">
+      <g transform="translate(32 32) skewX(-10) translate(-32 -32)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 32L8 32M8 32L3.5 32M52 32L56 32M56 32L60.5 32" stroke="url(#mk-sun)" stroke-width="1.7" opacity="0.9"/>
+        <path d="M42 49.32L22 14.68M37.6 41.7L43.2 41.5M37.6 41.7L34.63 46.45M40 45.86L44.76 45.69M40 45.86L37.48 49.9M26.4 22.3L20.8 22.5M26.4 22.3L29.37 17.55M24 18.14L19.24 18.31M24 18.14L26.52 14.1M22 49.32L42 14.68M26.4 41.7L29.37 46.45M26.4 41.7L20.8 41.5M24 45.86L26.52 49.9M24 45.86L19.24 45.69M37.6 22.3L34.63 17.55M37.6 22.3L43.2 22.5M40 18.14L37.48 14.1M40 18.14L44.76 18.31" stroke="url(#mk-ice)" stroke-width="2.8"/>
+        <path d="M53 32L11 32" stroke="url(#mk-sun)" stroke-width="3.2"/>
+      </g>
+      <polygon points="35.81,34.2 32,36.4 28.19,34.2 28.19,29.8 32,27.6 35.81,29.8" fill="#FFFFFF"/>
+      <circle cx="32" cy="32" r="1.6" fill="#FFAE47"/>
+    </symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a1.1 1.1 0 0 0 1.68.93l11.2-7.2a1.1 1.1 0 0 0 0-1.86L8.68 3.87A1.1 1.1 0 0 0 7 4.8Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4.5h12l-1.6 4.25L17 13H5"/></symbol>
     <symbol id="i-endless" viewBox="0 0 24 24"><path d="M12 12c-1.7-2.5-3.1-4-5.1-4a4 4 0 0 0 0 8c2 0 3.4-1.5 5.1-4Zm0 0c1.7 2.5 3.1 4 5.1 4a4 4 0 0 0 0-8c-2 0-3.4 1.5-5.1 4Z"/></symbol>
     <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.2" r="7.8"/><path d="M12 9.4v3.8l2.6 2"/><path d="M9.2 2.8h5.6"/><path d="M12 2.8v2.6"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.2 2.65 5.5 6.05.9-4.35 4.3 1 6.1L12 17.1 6.65 20l1-6.1L3.3 9.6l6.05-.9L12 3.2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.4c.7 5.2 2.1 6.6 7.3 7.3-5.2.7-6.6 2.1-7.3 7.3-.7-5.2-2.1-6.6-7.3-7.3 5.2-.7 6.6-2.1 7.3-7.3Z" fill="currentColor" stroke="none"/><path d="M18.6 15.2c.3 2.2.9 2.8 3.1 3.1-2.2.3-2.8.9-3.1 3.1-.3-2.2-.9-2.8-3.1-3.1 2.2-.3 2.8-.9 3.1-3.1Z" fill="currentColor" stroke="none"/><path d="M5.4 15.6c.2 1.7.7 2.2 2.4 2.4-1.7.2-2.2.7-2.4 2.4-.2-1.7-.7-2.2-2.4-2.4 1.7-.2 2.2-.7 2.4-2.4Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.2" y="4.8" width="4" height="14.4" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.8" y="4.8" width="4" height="14.4" rx="1.3" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4Z"/><path d="M15.4 8.6a4.9 4.9 0 0 1 0 6.8"/><path d="M18.4 5.6a9.1 9.1 0 0 1 0 12.8"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
@@ -44,6 +64,7 @@
     <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 19V6.2"/><path d="m6.4 11.6 5.6-5.6 5.6 5.6"/><path d="M5 21h14"/></symbol>
     <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3.6 2.9 19.4h18.2L12 3.6Z"/><path d="M12 9.8v4.4M12 17h.01"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 5.6H4.6V7A3.4 3.4 0 0 0 8 10.4M16 5.6h3.4V7A3.4 3.4 0 0 1 16 10.4"/><path d="M12 13v4.2"/><path d="M9.4 17.2h5.2v3.4H9.4z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.6"/><circle cx="17.4" cy="6" r="2.6"/><circle cx="17.4" cy="18" r="2.6"/><path d="m8.4 10.8 6.7-3.7M8.4 13.2l6.7 3.7"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="8" y="6" width="8" height="14" rx="2"/><path d="M4.2 9.5a8.6 8.6 0 0 1 2.6-3.2M19.8 9.5a8.6 8.6 0 0 0-2.6-3.2"/><path d="m3.6 6.2 3.3 3.1"/><path d="m20.4 6.2-3.3 3.1"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.6" width="14" height="10" rx="2.6"/><path d="M8 10.6V8a4 4 0 0 1 8 0v2.6"/></symbol>
@@ -55,6 +76,7 @@
     <symbol id="i-shoe" viewBox="0 0 24 24"><path d="M6.4 20.4h11.2a2 2 0 0 0 2-2v-2.6l-5.8-1.5-2.4-2.9H6.4v9Z"/><path d="M8.4 13.2h3.2M9.6 16h3.4"/></symbol>
     <symbol id="i-hat" viewBox="0 0 24 24"><path d="M4.2 15.4c0-4.4 3.5-7.8 7.8-7.8 4 0 6.8 2.8 6.8 6.6"/><path d="M4.2 15.4c3 1.4 8.2 1.7 14.6 1v-2.2H4.2v1.2Z"/></symbol>
     <symbol id="i-board" viewBox="0 0 24 24"><rect x="2.6" y="8.6" width="18.8" height="4.6" rx="2.3"/><circle cx="7.6" cy="16.2" r="2.1"/><circle cx="16.4" cy="16.2" r="2.1"/></symbol>
+    <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3" y="4.6" width="18" height="14.8" rx="2.6"/><path d="m3.6 16 4.9-4.6 3.6 3.2 2.8-2.4 5.5 4.6"/><circle cx="8.6" cy="9.4" r="1.4"/></symbol>
   </svg>
 
   <canvas id="c" aria-label="FROSTLINE game canvas"></canvas>
@@ -84,6 +106,18 @@
   <button id="hs" class="hud iconbtn" type="button" aria-label="Sound" aria-pressed="true" title="Sound"><svg class="ic son"><use href="#i-sound"/></svg><svg class="ic soff"><use href="#i-mute"/></svg></button>
   <div id="net" class="hud" aria-hidden="true"></div>
   <div id="pop" class="hud off" aria-hidden="true"><b></b><span></span></div>
+
+  <!-- The Frostline: the Snow Surprise, live -->
+  <div id="flHud" class="hud off" aria-hidden="true">
+    <div class="fl-head">
+      <span class="fl-ic"><svg class="ic"><use href="#i-spark"/></svg></span>
+      <b id="flName">The Frostline</b>
+      <span id="flPct">0%</span>
+    </div>
+    <div class="fl-track"><i id="flFill"></i></div>
+    <div class="fl-foot"><span id="flHint">Ride the light</span></div>
+  </div>
+
   <p id="tip" class="hud off">
     <span class="tip-k"><span data-keys="l r"></span><em>Steer</em></span>
     <span class="tip-k"><span data-keys="t"></span><em>Speed</em></span>
@@ -95,14 +129,43 @@
   <!-- Title screen -->
   <main id="title">
     <div class="title-col">
-      <header>
-        <p class="eyebrow" lang="en">Ride the line · Find your flow</p>
-        <h1 class="brand"><span class="brand-word">FROST<span>LINE</span></span></h1>
+      <header class="brandbar">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" class="mark">
+            <circle class="mark-halo" cx="32" cy="32" r="31"/>
+            <g transform="translate(32 32) skewX(-10) translate(-32 -32)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path class="mk-trail" d="M12 32L8 32M8 32L3.5 32M52 32L56 32M56 32L60.5 32"/>
+              <path class="mk-ice" d="M42 49.32L22 14.68M37.6 41.7L43.2 41.5M37.6 41.7L34.63 46.45M40 45.86L44.76 45.69M40 45.86L37.48 49.9M26.4 22.3L20.8 22.5M26.4 22.3L29.37 17.55M24 18.14L19.24 18.31M24 18.14L26.52 14.1M22 49.32L42 14.68M26.4 41.7L29.37 46.45M26.4 41.7L20.8 41.5M24 45.86L26.52 49.9M24 45.86L19.24 45.69M37.6 22.3L34.63 17.55M37.6 22.3L43.2 22.5M40 18.14L37.48 14.1M40 18.14L44.76 18.31"/>
+              <path class="mk-line" d="M53 32L11 32"/>
+            </g>
+            <polygon class="mk-hex" points="35.81,34.2 32,36.4 28.19,34.2 28.19,29.8 32,27.6 35.81,29.8"/>
+            <circle class="mk-dot" cx="32" cy="32" r="1.6"/>
+          </svg>
+        </span>
+        <div class="brand-txt">
+          <h1 class="brand"><span class="brand-word">FROST<span>LINE</span></span></h1>
+          <p class="eyebrow" lang="en">Ride the line · Find your flow</p>
+        </div>
       </header>
-      <section aria-label="Choose how to ride">
-        <div id="modes" role="group" aria-label="Game mode">
-          <button type="button" data-m="race" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg><b id="mrace">Race vs. Sara</b></button>
-          <button type="button" data-m="endless" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-endless"/></svg><b>Endless</b></button>
+
+      <section class="dock" aria-label="Set up your ride">
+        <div class="dock-top">
+          <div class="rider" role="group" aria-label="Rider">
+            <span class="k">Rider</span>
+            <div class="rider-ctl">
+              <button id="riderPrev" class="round" type="button" aria-label="Previous rider"><svg class="ic" aria-hidden="true"><use href="#i-chevL"/></svg></button>
+              <b id="riderName">Kabir</b>
+              <button id="riderNext" class="round" type="button" aria-label="Next rider"><svg class="ic" aria-hidden="true"><use href="#i-chevR"/></svg></button>
+            </div>
+          </div>
+          <div id="modes" role="group" aria-label="Game mode">
+            <button type="button" data-m="race" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg><b id="mrace">Race vs. Sara</b></button>
+            <button type="button" data-m="endless" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-endless"/></svg><b>Endless</b></button>
+          </div>
+          <div class="alt tools" role="group" aria-label="Settings">
+            <button id="setb" class="plain" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
+            <button id="snd" class="plain" type="button" aria-label="Sound" aria-pressed="true" title="Sound"><svg class="ic son" aria-hidden="true"><use href="#i-sound"/></svg><svg class="ic soff" aria-hidden="true"><use href="#i-mute"/></svg><span id="sndLabel" class="sr">On</span></button>
+          </div>
         </div>
         <div id="roads" aria-label="Courses"></div>
         <div class="row">
@@ -112,14 +175,48 @@
             <button id="mates" type="button" aria-label="Race with friends" title="Race with friends"><svg class="ic" aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></button>
             <button id="padb" type="button" aria-label="Phone controller" title="Phone controller"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>Controller</span></button>
           </div>
-          <div class="alt tools" role="group" aria-label="Settings">
-            <button class="plain setkeys" type="button" aria-label="Controls" title="Controls"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
-            <button id="snd" class="plain" type="button" aria-label="Sound" aria-pressed="true" title="Sound"><svg class="ic son" aria-hidden="true"><use href="#i-sound"/></svg><svg class="ic soff" aria-hidden="true"><use href="#i-mute"/></svg><span id="sndLabel" class="sr">On</span></button>
-          </div>
         </div>
       </section>
+
+      <button id="jamCard" class="jam" type="button" aria-haspopup="dialog" aria-label="Today's Frostline — how the Snow Surprise works">
+        <span class="jam-ic" aria-hidden="true"><svg class="ic"><use href="#i-spark"/></svg></span>
+        <span class="jam-main">
+          <span class="jam-k">Snow Surprise · Today’s line</span>
+          <b id="jamName">The Silver Braid</b>
+        </span>
+        <span class="jam-meta">
+          <span><i>Best</i><b id="jamBest">0</b></span>
+          <span id="jamStreak" class="jam-streak">New streak today</span>
+        </span>
+        <span class="jam-rank">
+          <span class="jam-rk">Rank <b id="jamRank">Drifter</b></span>
+          <span class="jam-bar"><i id="jamRankBar"></i></span>
+          <span class="jam-next">Next <b id="jamRankNext">Line Seeker</b></span>
+        </span>
+        <span class="jam-cta" aria-hidden="true"><svg class="ic"><use href="#i-chevR"/></svg></span>
+      </button>
     </div>
   </main>
+
+  <section id="jamHow" class="modal off" role="dialog" aria-modal="true" aria-label="How the Frostline works">
+    <div class="how-card">
+      <div class="how-head">
+        <h2><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>The Frostline</span></h2>
+        <button id="jamHowClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <p class="how-lede">Something wakes in the snow ahead. A line of light draws itself along the road — the same line for everybody, new every morning.</p>
+      <ol class="how-steps">
+        <li><u>1</u><div><b>It draws itself</b><span>A seam of light runs across the snow in long S-curves. You will see it coming before you reach it.</span></div></li>
+        <li><u>2</u><div><b>Carve onto it</b><span>Keep your board on the light. It pulls you forward and scores every metre. Leave it and it goes dark — you can still catch it again.</span></div></li>
+        <li><u>3</u><div><b>Let it lift you</b><span>Hold 86% of it to the end for a Perfect Line: 3,000 flow, a burst of speed and a curtain of aurora in the sky.</span></div></li>
+      </ol>
+      <p class="how-foot">Hold it on both maps, in a race or an endless ride. Come back tomorrow: the line changes, and your streak is waiting.</p>
+      <div class="how-foot-row">
+        <button id="jamHowRide" class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Ride today’s line</span></button>
+        <button id="jamHowOk" class="plain" type="button">Close</button>
+      </div>
+    </div>
+  </section>
 
   <section id="shop" aria-label="Customize skater and board"></section>
   <section id="lobby" class="off" aria-label="Race with friends"></section>
@@ -148,8 +245,15 @@
       <div><b id="rt">0</b><span id="rtn">tricks landed</span></div>
       <div><b id="rb"></b><span id="rbn">Best score</span></div>
     </div>
+    <div class="frost-res" id="creFrost">
+      <span class="fr-ic" aria-hidden="true"><svg class="ic"><use href="#i-spark"/></svg></span>
+      <span class="fr-main"><b id="crePct">0%</b><em id="creTag">The line was not held</em></span>
+      <span class="fr-score"><b id="creScore">0</b><em>flow</em></span>
+      <span class="fr-streak" id="creStreak"></span>
+    </div>
     <div class="row">
       <button id="retry" class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg><span>Ride again</span></button>
+      <button id="shareCrash" class="plain glass" type="button"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
       <button id="over" class="plain glass" type="button" aria-label="Restart course" title="Restart course"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <button class="plain menu" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Menu</span></button>
     </div>
@@ -164,8 +268,15 @@
       <div><b id="ep">0</b><span id="epn">points</span></div>
       <div><b id="en">0</b><span id="enn">tricks landed</span></div>
     </div>
+    <div class="frost-res" id="endFrost">
+      <span class="fr-ic" aria-hidden="true"><svg class="ic"><use href="#i-spark"/></svg></span>
+      <span class="fr-main"><b id="endPct">0%</b><em id="endTag">The line was not held</em></span>
+      <span class="fr-score"><b id="endScore">0</b><em>flow</em></span>
+      <span class="fr-streak" id="endStreak"></span>
+    </div>
     <div class="row">
       <button id="again" class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg><span>Race again</span></button>
+      <button id="shareEnd" class="plain glass" type="button"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
       <button class="plain menu" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Menu</span></button>
     </div>
   </section>
@@ -179,6 +290,44 @@
     <div class="row">
       <button id="p2" class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg><span>Race again</span></button>
       <button id="p3" class="plain" type="button"><svg class="ic" aria-hidden="true"><use href="#i-friends"/></svg><span>Lobby</span></button>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="set" class="modal off" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="set-card">
+      <div class="set-head">
+        <h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></h2>
+        <button id="setClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="set-body">
+        <div class="set-row">
+          <div class="set-lab"><b>Sound</b><span>Music and effects</span></div>
+          <button id="setSound" class="toggle" role="switch" aria-checked="true" type="button"><i></i><span id="setSoundTxt">On</span></button>
+        </div>
+        <div class="set-row">
+          <div class="set-lab"><b>Music</b><span>The FROSTLINE theme</span></div>
+          <div class="seg" id="setMusic" role="group" aria-label="Music volume">
+            <button type="button" data-v="0">Off</button><button type="button" data-v="0.5">Low</button><button type="button" data-v="1">Full</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-lab"><b>Picture quality</b><span>Resolution and detail</span></div>
+          <div class="seg" id="setQual" role="group" aria-label="Picture quality">
+            <button type="button" data-v="fast">Fast</button><button type="button" data-v="auto">Auto</button><button type="button" data-v="sharp">Sharp</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-lab"><b>Steering</b><span>Keyboard lean strength</span></div>
+          <div class="seg" id="setSteer" role="group" aria-label="Steering sensitivity">
+            <button type="button" data-v="0.82">Calm</button><button type="button" data-v="1">Normal</button><button type="button" data-v="1.18">Sharp</button>
+          </div>
+        </div>
+        <button id="setKeys" class="set-line setkeys" type="button"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span>Keyboard controls</span><em>Remap keys</em><svg class="ic go" aria-hidden="true"><use href="#i-chevR"/></svg></button>
+        <button id="setReset" class="set-line danger" type="button"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Reset progress</span><em>Best times, wardrobe, streaks</em></button>
+      </div>
+      <p id="setNote" role="status"></p>
+      <div class="set-foot"><button id="setDone" class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Done</span></button></div>
     </div>
   </section>
 
@@ -201,6 +350,7 @@
 
   <!-- Loading / error -->
   <section id="load" aria-label="Loading">
+    <div class="load-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#i-mark"/></svg></div>
     <div class="load-logo wordmark" aria-label="FROSTLINE">FROST<span>LINE</span></div>
     <div class="load-bar"><i id="bar"></i></div>
     <p id="loadt">Warming up</p>
@@ -210,6 +360,6 @@
 
   <p id="say" aria-live="polite"></p>
   <script src="assets/vendor/qrcode.js"></script>
-  <script type="module" src="js/main.js?v=20270101.16"></script>
+  <script type="module" src="js/main.js?v=20270101.22"></script>
 </body>
 </html>
