@@ -9,7 +9,7 @@
 import { THREE, U, mat, clamp, mix, sst, sin, cos, abs, min, max, floor, exp, hex, rng } from './graphics-utils.js?v=20270101.15';
 
 const TAU = Math.PI * 2;
-const N = 96;                 // segments along the ribbon
+const N = 64;                 // segments along the ribbon
 const COLS = 5;               // columns across it
 const HALF = 0.74;            // metres from the centre line that still count as riding it
 const RIB_OFF = [-2.7, -1.35, 0, 1.35, 2.7];    // metres across the road, edge to crest
@@ -141,7 +141,7 @@ void main(){float d=length(gl_PointCoord-.5);float a=1.-smoothstep(.03,.5,d);gl_
 // a handful of drifting lights: the line sheds them when it wakes, and throws them when it lifts
 class Sparks {
   constructor(n = 460) {
-    this.n = n; this.list = [];
+    this.n = n; this.list = []; this.pool = [];
     this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3); this.siz = new Float32Array(n);
     const g = this.geo = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -152,11 +152,11 @@ class Sparks {
     this.pts = new THREE.Points(g, mat({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: SPK_V, fragmentShader: SPK_F, uniforms: { uPx: this.px } }));
     this.pts.frustumCulled = false; this.pts.renderOrder = 72;
   }
-  add(p) { if (this.list.length < this.n) this.list.push(p); }
+  add(p) { if (this.list.length >= this.n) return; const q = this.pool.pop() || {}; Object.assign(q, p); this.list.push(q); }
   step(dt) {
     const L = this.list; let n = 0;
     for (let i = 0; i < L.length; i++) {
-      const p = L[i]; p.t += dt; if (p.t >= p.ttl) continue;
+      const p = L[i]; p.t += dt; if (p.t >= p.ttl) { this.pool.push(p); continue; }
       const e = exp(-p.drag * dt); p.vx *= e; p.vy = p.vy * e + p.rise * dt; p.vz *= e;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       L[n++] = p;
@@ -173,6 +173,182 @@ class Sparks {
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aCol.needsUpdate = true; this.geo.attributes.aSize.needsUpdate = true;
   }
   clear() { this.list.length = 0; this.step(0); }
+}
+
+
+// ---------- THE SNOW WHALE ----------
+// The line is its path under the snow. While the line is held, its back and dorsal fin
+// break the surface beside the rider; hold the line to the end and it breaches over the
+// road in a smooth arc, and the rider launches through its spray. Miss, and it stays under.
+// Procedural smooth body (rings along a tapered profile), wing fins/fluke, custom shader:
+// snow-ice body, pale grooved belly, cyan glow seams in the Silver Braid palette, fresnel rim.
+const WH_V = /* glsl */`
+attribute float aT;uniform float uTime;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;
+void main(){vUv=uv;vT=aT;vec3 p=position;
+ float sway=sin(uTime*2.7-aT*5.6);
+ p.y+=sway*.62*pow(1.-aT,1.6);
+ p.x+=cos(uTime*2.7-aT*5.6)*.20*pow(1.-aT,2.);
+ vY=position.y/3.0;
+ vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;
+ vN=normalize(mat3(modelMatrix)*normal);
+ gl_Position=projectionMatrix*viewMatrix*w;}`;
+const WH_F = /* glsl */`
+precision highp float;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;
+uniform float uTime,uNight,uGlowK;uniform vec3 uBody,uBelly,uGlow,uSun;
+float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+void main(){
+ vec3 N=normalize(vN);vec3 V=normalize(cameraPosition-vW);
+ float ang=vUv.y*6.28318;float sa=sin(ang);float ca=cos(ang);
+ float belly=clamp((-vY+.18)/.75,0.,1.);
+ vec3 base=mix(uBody,uBelly,belly*.85);
+ // throat/belly grooves running along the body, only underneath the head half
+ float groove=0.;
+ if(vY<-.12&&vT>.52){groove=pow(.5+.5*sin(ang*22.),6.)*clamp((vT-.52)/.2,0.,1.)*clamp((-vY-.12)/.5,0.,1.);}
+ base*=1.-groove*.20;
+ // mouth line curving under the head
+ float mouth=exp(-pow((sa+.28)*7.,2.))*clamp((vT-.84)/.08,0.,1.)*clamp(abs(ca)*2.,0.,1.);
+ base*=1.-mouth*.38;
+ vec3 L=normalize(mix(vec3(-.45,.82,.35),vec3(.35,.65,-.4),uNight));
+ float dif=clamp(dot(N,L)*.5+.5,0.,1.);
+ vec3 col=base*(.34+.78*dif*dif)*uSun;
+ // soft sky bounce from above, snow bounce from below
+ col+=base*vec3(.20,.26,.34)*clamp(N.y,0.,1.)*(1.-uNight*.55);
+ col+=base*vec3(.16,.20,.26)*clamp(-N.y,0.,1.);
+ // specular sheen, wet ice
+ vec3 H=normalize(L+V);col+=uSun*pow(clamp(dot(N,H),0.,1.),64.)*.55;
+ // cyan glow seams along both flanks, pulses travelling head-ward, matching the line
+ float seam=exp(-pow((sa+.34)*9.,2.))*clamp(abs(ca)*1.8,0.,1.);
+ float seam2=exp(-pow((sa-.55)*11.,2.))*clamp(abs(ca)*1.8,0.,1.)*.22;
+ float pulse=.78+.22*sin(vT*26.-uTime*4.2);
+ col+=uGlow*(seam+seam2)*pulse*uGlowK;
+ // fresnel rim: aurora edge so the silhouette reads against snow and sky
+ float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
+ col+=uGlow*fr*(.34+.28*uNight)*uGlowK;
+ // snow sparkle dusting on the back
+ float sp=step(.986,hash(floor(vW*7.)))*clamp(N.y,0.,1.);
+ col+=vec3(1.)*sp*.5;
+ gl_FragColor=vec4(col,1.);}`;
+
+function whaleBodyGeo() {
+  const NR = 60, NS = 30, L = 24;
+  const prof = [[0,.16],[.07,.42],[.18,.68],[.32,.90],[.48,1],[.63,1],[.78,.95],[.90,.82],[.97,.58],[1,.20]];
+  const radius = t => {
+    for (let i = 0; i < prof.length - 1; i++) {
+      const [t0, r0] = prof[i], [t1, r1] = prof[i + 1];
+      if (t <= t1) { const k = (t - t0) / (t1 - t0), s = k * k * (3 - 2 * k); return (r0 + (r1 - r0) * s) * 3.0; }
+    }
+    return .26;
+  };
+  const pos = [], nor = [], uv = [], at = [], idx = [];
+  for (let i = 0; i <= NR; i++) {
+    const t = i / NR, r = radius(t), z = (t - .48) * L;
+    const wide = 1 + .16 * sst(.55, .95, t);           // broad humpback head
+    const arch = .55 * sin(t * Math.PI) - .3 * sst(.8, 1, t);
+    for (let j = 0; j <= NS; j++) {
+      const a = j / NS * TAU, ca = cos(a), sa = sin(a);
+      let x = ca * r * wide, y = sa * r * .94;
+      if (y < 0) y *= .80;                              // flatter belly
+      pos.push(x, y + arch, z); uv.push(t, j / NS); at.push(t);
+      const n = new THREE.Vector3(ca / wide, sa / .94, 0).normalize(); nor.push(n.x, n.y, n.z);
+    }
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) {
+    const k = i * (NS + 1) + j; idx.push(k, k + NS + 1, k + 1, k + 1, k + NS + 1, k + NS + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
+  g.setIndex(idx);
+  return g;
+}
+// a tapered wing: pectoral fin or one half of the tail fluke. spans +x, sweeps back -z
+function whaleWingGeo(len, chord, sweep, droop) {
+  const NX = 12, NZ = 5, pos = [], nor = [], uv = [], at = [], idx = [];
+  for (let i = 0; i <= NX; i++) {
+    const k = i / NX, x = k * len, c = chord * (1 - .72 * k * k) * (0.35 + 0.65 * sst(0, .18, k));
+    for (let j = 0; j <= NZ; j++) {
+      const m = j / NZ, z = (0.5 - m) * c - sweep * k * k;
+      const y = -droop * k * k + .14 * sin(m * Math.PI) * (1 - k);
+      pos.push(x, y, z); nor.push(0, 1, 0); uv.push(.62 + k * .1, .25); at.push(.62);
+    }
+  }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
+    const q = i * (NZ + 1) + j; idx.push(q, q + NZ + 1, q + 1, q + 1, q + NZ + 1, q + NZ + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
+  g.setIndex(idx);
+  return g;
+}
+function whaleDorsalGeo() {
+  const pos = [], nor = [], uv = [], at = [], idx = [], NX = 10;
+  for (let i = 0; i <= NX; i++) {
+    const k = i / NX, z = (0.5 - k) * 3.4, h = 1.25 * sin(Math.PI * Math.pow(k, .8)) * (1 - .35 * k);
+    pos.push(0, 0, z, 0, h, z - .55 * k); nor.push(1, 0, 0, 1, 0, 0);
+    uv.push(.4, .25, .4, .25); at.push(.4, .4);
+  }
+  for (let i = 0; i < NX; i++) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
+  g.setIndex(idx);
+  return g;
+}
+export class SnowWhale {
+  constructor() {
+    this.uW = { uNight: { value: 0 }, uGlowK: { value: 1 },
+      uBody: { value: hex('#bcd6e8') }, uBelly: { value: hex('#ffffff') },
+      uGlow: { value: hex('#35c8ff') }, uSun: { value: hex('#fff1dd') } };
+    const m = mat({ side: THREE.DoubleSide, vertexShader: WH_V, fragmentShader: WH_F, uniforms: this.uW });
+    this.uW2 = { uNight: { value: 0 }, uGlowK: { value: .3 },
+      uBody: { value: hex('#9dbfd6') }, uBelly: { value: hex('#dfeef8') },
+      uGlow: { value: hex('#35c8ff') }, uSun: { value: hex('#fff1dd') } };
+    const m2 = mat({ side: THREE.DoubleSide, vertexShader: WH_V, fragmentShader: WH_F, uniforms: this.uW2 });
+    this.group = new THREE.Group();
+    const body = new THREE.Mesh(whaleBodyGeo(), m); body.frustumCulled = false; body.renderOrder = 60;
+    this.group.add(body);
+    const finGeo = whaleWingGeo(5.6, 1.9, 2.6, 1.5);
+    for (const side of [1, -1]) {
+      const fin = new THREE.Mesh(finGeo, m2); fin.frustumCulled = false; fin.renderOrder = 60;
+      fin.position.set(side * 2.35, -1.3, 4.6); fin.scale.x = side; fin.rotation.z = side * -.18;
+      this.group.add(fin);
+      const fluke = new THREE.Mesh(whaleWingGeo(4.3, 2.2, 1.9, .55), m2);
+      fluke.frustumCulled = false; fluke.renderOrder = 60;
+      fluke.position.set(side * .18, .2, -11.2); fluke.scale.x = side; fluke.rotation.y = side * .16; fluke.rotation.x = -.22;
+      this.group.add(fluke);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.21, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0x0a1a26 }));
+      eye.position.set(side * 2.72, -.6, 9.1); this.group.add(eye);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(.065, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xbdf3ff }));
+      glint.position.set(side * 2.87, -.47, 9.24); this.group.add(glint);
+    }
+    const dorsal = new THREE.Mesh(whaleDorsalGeo(), m2);
+    dorsal.frustumCulled = false; dorsal.renderOrder = 60;
+    dorsal.position.set(0, 2.35, -3.4); this.group.add(dorsal);
+    this.group.visible = false;
+    this.side = 1; this.depth = -4; this.breach = false; this.sprayed = 0;
+  }
+  setNight(night) {
+    this.uW.uNight.value = night ? 1 : 0;
+    this.uW.uBody.value.set(night ? '#5f87ad' : '#bcd6e8');
+    this.uW.uBelly.value.set(night ? '#9fc4dc' : '#ffffff');
+    this.uW.uGlow.value.set(night ? '#2ff2cf' : '#35c8ff');
+    this.uW.uSun.value.set(night ? '#b9c8ff' : '#fff1dd');
+    this.uW.uGlowK.value = night ? .8 : .62;
+    this.uW2.uNight.value = night ? 1 : 0;
+    this.uW2.uBody.value.set(night ? '#5f87ad' : '#9dbfd6');
+    this.uW2.uBelly.value.set(night ? '#a8cadd' : '#dfeef8');
+    this.uW2.uGlow.value.set(night ? '#2ff2cf' : '#35c8ff');
+    this.uW2.uSun.value.set(night ? '#b9c8ff' : '#fff1dd');
+  }
 }
 
 export class Frostline {
@@ -197,7 +373,7 @@ export class Frostline {
       this.ribbon.frustumCulled = false; this.ribbon.renderOrder = 66; }
 
     // ---- the curtain it becomes
-    { const n = 96, g = new THREE.BufferGeometry(); this.posC = new Float32Array(n * 2 * 3); const st = new Float32Array(n * 2 * 2), idx = [];
+    { const n = 64, g = new THREE.BufferGeometry(); this.posC = new Float32Array(n * 2 * 3); const st = new Float32Array(n * 2 * 2), idx = [];
       for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const k = i * 2 + j; st[k * 2] = i / (n - 1); st[k * 2 + 1] = j; }
       for (let i = 0; i < n - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
       g.setAttribute('position', this.attC = new THREE.BufferAttribute(this.posC, 3).setUsage(THREE.DynamicDrawUsage));
@@ -224,7 +400,8 @@ export class Frostline {
       this.ring.frustumCulled = false; this.ring.renderOrder = 65; }
 
     this.sparks = new Sparks();
-    this.group = new THREE.Group(); this.group.add(this.ribbon, this.curtain, this.pillar, this.ring, this.sparks.pts);
+    this.whale = new SnowWhale();
+    this.group = new THREE.Group(); this.group.add(this.ribbon, this.curtain, this.pillar, this.ring, this.sparks.pts, this.whale.group);
     this.group.visible = false; this.ribbon.visible = false; this.curtain.visible = false;
     this.pillar.visible = false; this.ring.visible = false;
   }
@@ -237,6 +414,7 @@ export class Frostline {
     this.rgb = { a: hex(c1), b: hex(c2), c: hex(c3) };
     for (const u of [this.uR, this.uC, this.uP]) { u.uC1.value.set(c1); u.uC2.value.set(c2); u.uC3.value.set(c3); }
     this.uG.uC1.value.set(c1); this.uG.uC3.value.set(c3);
+    this.whale.setNight(night); this.night = night;
     this.day = day;
   }
 
@@ -253,6 +431,7 @@ export class Frostline {
     this.link = false; this.lost = 0; this.glowT = 0; this.boostT = 0; this.reveal = 0; this.lift = 0; this.open = 0; this.flat = 0;
     this.events.length = 0; this.sparks.clear(); this.group.visible = false; this.ribbon.visible = this.curtain.visible = false;
     this.pillar.visible = this.ring.visible = false; this.wakeT = 0; this.ringT = 0;
+    this.whale.group.visible = false; this.whale.breach = false; this.whale.depth = -4;
     this.hud.on = false;
   }
 
@@ -264,7 +443,7 @@ export class Frostline {
 
   // put the line down where it can be ridden: nothing stands in its way
   clear(game) {
-    const a = this.s0 - 12, b = this.s1 + 16;
+    const a = this.s0 - 12, b = this.s1 + 42;
     for (const t of game.things || []) if (t.s > a && t.s < b && !t.gone) t.gone = 1;
     for (const c of game.cars || []) if (c.s > a - 24 && c.s < b + 24 && !c.off) { c.off = true; c.on = false; c.s = -1e6; }
   }
@@ -273,10 +452,13 @@ export class Frostline {
     this.s0 = this.nextS; this.len = 132 + (this.dice() * 30 | 0); this.s1 = this.s0 + this.len;
     this.span = this.len - 52; this.end = this.s1 - 52;
     this.reveal = 0; this.lift = 0; this.link = false; this.lost = 0; this.covered = 0; this.score = 0; this.cov = 0; this.open = 0; this.glowT = 0;
-    this.phase = 'wake'; this.group.visible = true; this.ribbon.visible = true; this.curtain.visible = true;
+    this.phase = 'wake'; this.ribK = undefined; this.curPhase = ''; this.group.visible = true; this.ribbon.visible = true; this.curtain.visible = true;
     this.wakeT = 0; this.ringT = 0; this.pillar.visible = true; this.ring.visible = true;
     this.clear(game);
+    this.whale.side = this.lineU(this.s0 + 30) > 0 ? -1 : 1;
+    this.whale.breach = false; this.whale.depth = -3.4; this.whale.sprayed = 0;
     this.events.push(['line', 'wake', { s: this.s0, name: this.day.name }]);
+    this.events.push(['line', 'whaleCall', {}]);
   }
 
   // ---------- before the physics of this picture: reads the board, answers with a push, keeps the score
@@ -303,7 +485,7 @@ export class Frostline {
       if (this.phase === 'live') {
         const u = this.lineU(s), du = b.u - u, on = abs(du) < HALF && !game.crash && !game.done;
         if (on) {
-          if (!this.link) { this.link = true; this.events.push(['line', this.open ? 'relink' : 'link', { u }]); this.open = 1; }
+          if (!this.link) { this.link = true; this.events.push(['line', this.open ? 'relink' : 'link', { u }]); this.events.push(['line', 'whaleRumble', { on: 1 }]); this.open = 1; }
           this.lost = 0; this.glowT = min(1, this.glowT + dt * 4.5);
           const ds = b.v * dt; this.covered += ds;
           const gain = 235 * dt * (1 + .55 * sst(15, 27, b.v)) + ds * 2.2;
@@ -312,7 +494,7 @@ export class Frostline {
           const rate = dt * (34 + b.v * 1.5);
           for (let i = 0; i < rate; i++) this.spark(s + (this.dice() - .5) * 1.6, 0.28 + this.dice() * 0.5, du);
         } else {
-          if (this.link) { this.lost += dt; if (this.lost > 0.20) { this.link = false; this.lost = 0; this.events.push(['line', 'break', { dir: du > 0 ? -1 : 1 }]); } }
+          if (this.link) { this.lost += dt; if (this.lost > 0.20) { this.link = false; this.lost = 0; this.events.push(['line', 'break', { dir: du > 0 ? -1 : 1 }]); this.events.push(['line', 'whaleRumble', { on: 0 }]); } }
           this.glowT = max(0, this.glowT - dt * 1.4);
           if (this.dice() < dt * 6) this.spark(s + 9 + this.dice() * 22, 0.35);
         }
@@ -338,19 +520,22 @@ export class Frostline {
     else if (held) { bonus = 1200; this.boostT = 2.2; }
     if (bonus && mode === 'ride') { this.score += bonus; if (this.game) this.game.score += bonus; }
     this.phase = 'lift'; this.lift = 0; this.link = false; this.curtain.visible = true;
-    this.events.push(['line', 'done', { cov, score: Math.round(this.score), bonus, perfect, held, missed: mode === 'crash' }]);
+    this.whale.breach = mode === 'ride' && cov >= 0.32; this.whale.sprayed = 0;
+    this.events.push(['line', 'whaleRumble', { on: 0 }]);
+    if (this.whale.breach) this.events.push(['line', 'whaleBreach', { perfect, held, cov }]);
+    this.events.push(['line', 'done', { cov, score: Math.round(this.score), bonus, perfect, held, missed: mode === 'crash', breach: this.whale.breach }]);
     const s = this.s1;
     if (mode === 'ride' && (perfect || held)) for (let i = 0; i < (perfect ? 150 : 70); i++) this.spark(s - this.dice() * 26, 0.9 + this.dice() * (perfect ? 1.6 : .9), null, true);
   }
 
   after() {
-    this.phase = 'off'; this.group.visible = false; this.ribbon.visible = this.curtain.visible = false; this.curtainAlpha = 0;
+    this.phase = 'off'; this.whale.group.visible = false; this.whale.breach = false; this.group.visible = false; this.ribbon.visible = this.curtain.visible = false; this.curtainAlpha = 0;
     if (this.endless) { this.nextS = this.s1 + 720 + this.dice() * 340; return; }
     this.n++;
     if (this.n < this.ends.length) this.nextS = this.ends[this.n]; else this.enabled = false;
   }
 
-  hide() { this.phase = 'off'; this.group.visible = false; this.ribbon.visible = this.curtain.visible = false; this.pillar.visible = this.ring.visible = false; this.link = false; this.glowT = 0; this.hud.on = false; }
+  hide() { this.phase = 'off'; this.whale.group.visible = false; this.whale.breach = false; this.group.visible = false; this.ribbon.visible = this.curtain.visible = false; this.pillar.visible = this.ring.visible = false; this.link = false; this.glowT = 0; this.hud.on = false; }
 
   // one fleck of light off the line, around metre s
   spark(s, up = 0.4, du = 0, burst = false) {
@@ -367,7 +552,8 @@ export class Frostline {
     const { b } = o, s = b ? b.s : this.s0;
     // ---- the ribbon: where it lies, and how bright
     this.flat = mix(this.flat || 0, this.link ? 1 : 0, 1 - exp(-7 * dt));
-    this.writeRibbon();
+    const rk = (0.72 + 0.35 * this.glowT) * (1 - 0.58 * (this.flat || 0));
+    if (this.phase === 'wake' || this.ribK === undefined || abs(rk - this.ribK) > 0.012) { this.ribK = rk; this.writeRibbon(); }
     let alpha = 0.84;
     if (this.phase === 'wake') alpha = 0.9;
     if (this.phase === 'lift') alpha = 1 - sst(0.15, 1.0, this.lift);
@@ -377,7 +563,7 @@ export class Frostline {
     this.uR.uLift.value = this.phase === 'lift' ? sst(0, 1.15, this.lift) : 0;
     // ---- the curtain: only while it lifts
     if (this.curtain.visible) {
-      this.writeCurtain();
+      if (this.curPhase !== this.phase) { this.curPhase = this.phase; this.writeCurtain(); }
       if (this.phase === 'lift') {
         // the last stretch of the seam stands up as a wall of aurora, right ahead of the rider
         this.uC.uAlpha.value = sst(0, 0.3, this.lift) * (1 - sst(1.7, 2.5, this.lift)) * 0.95;
@@ -422,6 +608,7 @@ export class Frostline {
         }
       }
     }
+    this.drawWhale(dt, s);
     this.sparks.step(dt);
 
     // ---- what the screen reads
@@ -431,13 +618,80 @@ export class Frostline {
     h.name = this.day.name; h.phase = this.phase;
     h.pct = live ? clamp(this.covered / max(1, this.span || this.len), 0, 1) : 0;
     h.lit = !!this.link;
-    if (this.phase === 'wake') h.hint = 'Ride the light';
+    if (this.phase === 'wake') h.hint = 'Ride the light — wake it';
     else if (live) {
       const du = b.u - this.lineU(s);
-      h.hint = this.link ? 'Hold the line' : abs(du) < 2.4 ? (du > 0 ? 'Carve left' : 'Carve right') : (du > 0 ? 'The line is to your left' : 'The line is to your right');
+      h.hint = this.link ? 'Hold the line — it swims with you' : abs(du) < 2.4 ? (du > 0 ? 'Carve left' : 'Carve right') : (du > 0 ? 'The line is to your left' : 'The line is to your right');
       h.dir = abs(du) < HALF ? 0 : du > 0 ? -1 : 1;
       h.near = abs(du);
     } else h.hint = '';
+  }
+
+  // snow/ice spray thrown off the whale, reusing the line's spark pool
+  whaleSpray(s, u, n, power = 1) {
+    const P = this.path; if (!P) return; const o = this.o;
+    for (let i = 0; i < n; i++) {
+      P.place(s + (this.dice() - .5) * 9, clamp(u + (this.dice() - .5) * 4.5, -6, 6), 0.1, o);
+      const white = this.dice() < .72;
+      this.sparks.add({ x: o.x, y: o.y, z: o.z,
+        vx: (this.dice() - .5) * 5.5 * power, vy: (2.2 + this.dice() * 5.2) * power, vz: (this.dice() - .5) * 5.5 * power,
+        t: 0, ttl: .8 + this.dice() * 1.1, s: .06 + this.dice() * .15,
+        r: white ? 1.25 : .35, g: white ? 1.32 : 1.05, b: white ? 1.42 : 1.5,
+        drag: .55, rise: -4.6, grow: 1.1 });
+    }
+  }
+  // place the whale on the road at metre s, offset u, height up; aim it at (s2,u2,up2)
+  placeWhale(s, u, up, s2, u2, up2, roll = 0) {
+    const P = this.path, o = this.o, g = this.whale.group;
+    P.place(s, u, up, o); g.position.set(o.x, o.y, o.z);
+    P.place(s2, u2, up2, o);
+    g.lookAt(o.x, o.y, o.z);
+    if (roll) g.rotateZ(roll);
+  }
+  drawWhale(dt, riderS) {
+    const W = this.whale, g = W.group;
+    if (this.phase === 'off') { g.visible = false; return; }
+    g.visible = true;
+    const side = W.side;
+    if (this.phase === 'wake') {
+      // something huge is moving under the snow ahead: back and dorsal fin breaking the surface
+      W.depth = mix(W.depth, -2.5, 1 - exp(-1.6 * dt));
+      const s = this.s0 + 30, u = this.lineU(s) + side * 3.1;
+      this.placeWhale(s, u, W.depth, s + 16, this.lineU(s + 16) + side * 3.1, W.depth);
+      if (this.dice() < dt * 22) this.whaleSpray(s + (this.dice() - .5) * 14, u, 1, .55);
+    } else if (this.phase === 'live') {
+      // linked: it rises and swims beside you. unlinked: it sinks away under the snow
+      const target = this.link ? -1.35 : -3.6;
+      W.depth = mix(W.depth, target, 1 - exp(-(this.link ? 2.2 : 1.1) * dt));
+      const s = riderS + 13, u = this.lineU(s) + side * 2.95;
+      this.placeWhale(s, u, W.depth, s + 16, this.lineU(s + 16) + side * 2.95, W.depth);
+      if (this.link && this.dice() < dt * 46) this.whaleSpray(s + (this.dice() - .5) * 16, u - side * 1.2, 2, .8);
+    } else if (this.phase === 'lift') {
+      if (!W.breach) {
+        // missed: it stays under and is gone
+        W.depth = mix(W.depth, -4.2, 1 - exp(-1.8 * dt));
+        const s = riderS + 16, u = this.lineU(s) + side * 3.4;
+        this.placeWhale(s, u, W.depth, s + 16, u, W.depth);
+        if (W.depth < -3.9) g.visible = false;
+      } else {
+        // THE BREACH: a smooth arc over the road ahead, following the line's end,
+        // belly high enough to ride under, spray bursting at entry, crest and exit
+        const p = clamp(this.lift / 2.45, 0, 1), e = p * p * (3 - 2 * p);
+        const s = this.end + 42 + e * 26;
+        const u = side * (11 - 22 * e);
+        const up = -2.4 + sin(Math.PI * clamp(p, 0, 1)) * 11;
+        const s2 = s + 9, u2 = side * (11 - 22 * clamp(e + .3, 0, 1));
+        const up2 = -2.4 + sin(Math.PI * clamp(p + .16, 0, 1)) * 11;
+        this.placeWhale(s, u, up, s2, u2, up2, side * .22 * sin(Math.PI * p));
+        const marks = [.06, .34, .58, .86];
+        while (W.sprayed < marks.length && p >= marks[W.sprayed]) {
+          this.whaleSpray(s, clamp(u, -5.5, 5.5), W.sprayed === 1 || W.sprayed === 2 ? 85 : 55, 1.25);
+          W.sprayed++;
+        }
+        if (p > .04 && p < .96 && this.dice() < dt * 60) this.whaleSpray(s, clamp(u, -5.5, 5.5), 2, 1);
+        if (p >= 1) g.visible = false;
+      }
+    }
   }
 
   writeRibbon() {

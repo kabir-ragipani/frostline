@@ -66,11 +66,16 @@ game's Controls screen.
 
 Something wakes in the snow ahead: a seam of light — today's line, the
 same for everybody and new every morning — draws itself down the road
-in long S-curves. Carve onto it to link: it pulls you forward, fills
-the flow meter, and scores every metre. Leave it and it goes dark.
-Hold it to the end and it lifts into a wall of aurora with a bonus and
-a speed surge. Daily line names, streaks, ranks, best coverage, and a
-shareable result keep the line worth chasing tomorrow.
+in long S-curves. The line is the path of a giant snow whale swimming
+beneath the snow. Carve onto it to link: it pulls you forward, fills
+the flow meter, scores every metre, and the whale rises to swim beside
+you, back and dorsal fin breaking the surface. Leave the line and it
+goes dark and the whale sinks away. Hold it to the end and the whale
+breaches over the road in a great arc of snow spray — ride under it
+for the bonus and speed surge. Snow Run's whale is powder-white;
+Night Ride's glows with the aurora. Daily line names, streaks, ranks,
+best coverage, and a shareable result keep the line worth chasing
+tomorrow.
 
 ## Features
 

@@ -8,7 +8,7 @@ import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { autopilot } from './skate-game.js?v=20270101.15';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
-import * as snd from './sound-engine.js?v=20270101.22';
+import * as snd from './sound-engine.js?v=20270101.24';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
 import { quick } from './cloth-dynamics.js?v=20270101.15';
 import { Locker } from './wardrobe-ui.js?v=20270101.15';
@@ -24,7 +24,7 @@ import { Phone } from './mobile-controls.js?v=20270101.23';
 import * as keys from './keyboard-controls.js?v=20270101.15';
 import { initPhoneController } from './phone-controller-host.js?v=20270101.22';
 import { icon } from './ui-icons.js?v=20270101.15';
-import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.22';
+import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.24';
 const $ = id => document.getElementById(id), kept = {}, store = { get(k) { try { return kept[k] ?? JSON.parse(localStorage.getItem('FROSTLINE-' + k)) ?? null; } catch (e) { return kept[k] ?? null; } }, set(k, v) { kept[k] = v; try { localStorage.setItem('FROSTLINE-' + k, JSON.stringify(v)); } catch (e) { } } };
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lite = coarse, FAR = lite ? 300 : 430;
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', stencil: false }); R.outputColorSpace = THREE.LinearSRGBColorSpace; R.info.autoReset = false;
@@ -80,7 +80,14 @@ function ready() {
   const { path: P, world: w } = wild, first = !w.chunks.length; P.restart(window.__seed ?? (Math.random() * 2 ** 31 | 0)); w.restart(); w.grow(START, FAR); wild.game.reset(); wild.wet.clear(); if (first) for (const g of [w.group, wild.things.group]) R.compile(g, C, scene); wild.set = true;
 }
 function again(title) { game.fair = !title; game.reset(); if (title) for (const c of game.cars) c.off = true; things.reset(game); me.reset(); foe.reset(); specks.list.length = 0; runCov = runFlow = runHeld = 0; runBest = null; frost.reset({ endless: !!game.endless, finish: game.endless ? 0 : path.finish, enabled: !title && !(net && net.on) }); hintJ = hintS = false; for (const id of ['end', 'crash', 'hold']) $(id).classList.add('off'); paused = false; pop(''); held = null; veil = 0; shown = 0; best = record(course, 'p'); beaten = 0; flash = title ? 1 : .55; if (!title) { game.opening = false; mode = 'ride'; dress('ride'); phone?.begin(); if (!store.get('rode')) $('tip').classList.remove('off'); } }
-function title() { mode = 'title'; if (later) { use(race); choose(later); later = null; } use(race); again(true); game.opening = true; dress('title'); $('tip').classList.add('off'); frameOffset(); cards(); }
+let preloaded = false;
+function idlePreload() {
+  if (preloaded) return; preloaded = true;
+  const go = async () => { if (mode !== 'title') { setTimeout(go, 3000); return; } snd.preloadTrack(); for (const w of WHO) { if (mode !== 'title') { setTimeout(go, 3000); return; } if (!crew[w]) await call(w); } };
+  if (window.requestIdleCallback) requestIdleCallback(() => setTimeout(go, 400), { timeout: 4000 });
+  else setTimeout(go, 1500);
+}
+function title() { mode = 'title'; idlePreload(); if (later) { use(race); choose(later); later = null; } use(race); again(true); game.opening = true; dress('title'); $('tip').classList.add('off'); frameOffset(); cards(); }
 function start() { if (busy || shop || net.on) return; if (phone && !phone.first(start)) { snd.wake(); return; } begin(); }
 // LIGHTNING flow: Ride = laptop fullscreen console + QR for the phone controller,
 // with Play on laptop right there in the panel. Direct touch play stays direct.
@@ -103,7 +110,7 @@ function setMode(m) { play = m === 'endless' ? 'endless' : 'race'; store.set('mo
 // somebody steps in: the third skater is only fetched when she is asked for
 function arrive(w, P = path) { crew[w] = new Rider(w, P, wearing[w]); scene.add(crew[w].group); }
 async function call(w) { if (crew[w]) return true; try { await people(() => {}, wearing, [w]); } catch (e) { return false; } if (!crew[w]) { arrive(w); crew[w].group.visible = false; } return true; }
-async function pick(w) { if (!await call(w) || !await call(w === 'alex' ? 'girl' : 'alex')) return false; if (mode === 'title') choose(w); else later = w; return true; }
+async function pick(w) { const ok = await Promise.all([call(w), call(w === 'alex' ? 'girl' : 'alex')]); if (!ok[0] || !ok[1]) return false; if (mode === 'title') choose(w); else later = w; return true; }
 let later = null;   // she came while somebody was riding: she steps in when the menu is back
 function choose(w) { for (const k in crew) crew[k].group.visible = false; who = w; store.set('who', w); me = crew[who]; foe = crew[other()]; me.path = foe.path = path; me.group.visible = true; me.thin(0); me.reset(); foe.reset(); if (mode === 'title') cards(); paintRider(); }
 const locker = new Locker($('shop'), { who: () => who, look: w => wearing[w], tick: () => { snd.wake(); snd.play('tick'); }, pick, focus: t => { shop = t; eye.az = null; flipT = 1.6; }, done: () => leave(),
@@ -193,29 +200,44 @@ function recordLine(d) {
 function lineEvents() {
   for (const e of frost.events) {
     if (e[0] !== 'line') continue; const n = e[1], d = e[2] || {};
-    if (n === 'wake') { pop('THE LINE IS WAKING', 'Ride the light', 'frost-wake'); snd.play('lineWake'); }
+    if (n === 'wake') { pop('SOMETHING WAKES IN THE SNOW', 'Ride the light — wake it', 'frost-wake'); snd.play('lineWake'); }
     else if (n === 'link') snd.play('lineLink', 1);
     else if (n === 'relink') snd.play('lineLink', 0);
     else if (n === 'break') snd.play('lineBreak');
+    else if (n === 'whaleCall') snd.play('whaleCall');
+    else if (n === 'whaleRumble') snd.whaleRumble(!!d.on);
+    else if (n === 'whaleBreach') snd.play('whaleBreach', d.perfect ? 1 : 0);
     else if (n === 'done') {
       runCov = max(runCov, d.cov); runFlow += d.score; if (!d.missed && d.held) runHeld++;
-      if (d.perfect) { pop('PERFECT LINE', '+' + num(d.score) + ' flow', 'frost-perfect'); flash = max(flash, .42); snd.play('linePerfect'); }
-      else if (d.held) { pop('HELD THE LINE', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); snd.play('lineHeld'); }
+      if (d.perfect) { pop(d.breach ? 'PERFECT LINE — THE WHALE BREACHES!' : 'PERFECT LINE', '+' + num(d.score) + ' flow', 'frost-perfect'); flash = max(flash, .42); snd.play('linePerfect'); }
+      else if (d.held) { pop(d.breach ? 'THE SNOW WHALE BREACHES!' : 'HELD THE LINE', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); snd.play('lineHeld'); }
+      else if (!d.missed && d.breach) { pop('THE SNOW WHALE BREACHES!', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); }
       else if (!d.missed) { pop('THE LINE SLIPPED', 'Catch it again', 'warn'); snd.play('lineBreak'); }
       if (!d.missed) { if (!runBest || d.cov > runBest.cov) runBest = d; recordLine(d); }
     }
   }
 }
+let flEls = null, flWas = {};
 function flHud() {
-  const h = frost.hud, el = $('flHud'); if (!el) return;
-  if (!h.on || mode !== 'ride') { if (!el.classList.contains('off')) el.classList.add('off'); return; }
-  el.classList.remove('off'); el.classList.toggle('lit', h.lit); el.classList.toggle('wake', h.phase === 'wake'); el.classList.toggle('lift', h.phase === 'lift');
-  if (h.phase !== 'lift') $('tip').classList.add('off');
-  $('flName').textContent = h.phase === 'wake' ? 'The line is waking' : h.name;
-  $('flFill').style.transform = 'scaleX(' + (h.pct || 0).toFixed(3) + ')';
-  $('flPct').textContent = Math.round((h.pct || 0) * 100) + '%';
-  const hint = $('flHint'); hint.textContent = h.hint || '';
-  hint.dataset.dir = h.lit ? 'on' : h.dir ? String(h.dir) : '0';
+  const h = frost.hud;
+  if (!flEls) { const el = $('flHud'); if (!el) return;
+    flEls = { el, name: $('flName'), fill: $('flFill'), pct: $('flPct'), hint: $('flHint') }; }
+  const { el, name, fill, pct, hint } = flEls, was = flWas;
+  const on = h.on && mode === 'ride';
+  if (was.on !== on) { was.on = on; el.classList.toggle('off', !on); if (!on) return; }
+  if (!on) return;
+  if (was.lit !== h.lit) { was.lit = h.lit; el.classList.toggle('lit', h.lit); }
+  if (was.phase !== h.phase) { was.phase = h.phase;
+    el.classList.toggle('wake', h.phase === 'wake'); el.classList.toggle('lift', h.phase === 'lift');
+    if (h.phase !== 'lift') $('tip').classList.add('off'); }
+  const nm = h.phase === 'wake' ? 'Something wakes in the snow' : h.phase === 'lift' && frost.whale.breach ? 'The snow whale!' : h.name;
+  if (was.name !== nm) { was.name = nm; name.textContent = nm; }
+  const pc = Math.round((h.pct || 0) * 100);
+  if (was.pc !== pc) { was.pc = pc; fill.style.transform = 'scaleX(' + (h.pct || 0).toFixed(3) + ')'; pct.textContent = pc + '%'; }
+  const ht = h.hint || '';
+  if (was.hint !== ht) { was.hint = ht; hint.textContent = ht; }
+  const dir = h.lit ? 'on' : h.dir ? String(h.dir) : '0';
+  if (was.dir !== dir) { was.dir = dir; hint.dataset.dir = dir; }
 }
 function flResult(which) {
   const box = $(which + 'Frost'); if (!box) return;
@@ -324,12 +346,19 @@ function draw() {
   if (world.finish) { if (calm) WHITEN.copy(U.uHaze.value).lerp(WHITE, .35); world.finish(R, main, { rush: calm ? 0 : rush, flash: max(veil, calm ? 0 : flash), veil: WHITEN }); return; }
   lens.draw(main, C, { me, foe: net.on ? (net.close || net.pack[0])?.rider : foe, course, rush: calm ? 0 : rush, flash: max(veil, calm ? 0 : flash), veil: calm ? VEIL.copy(U.uHaze.value).lerp(WHITE, .35) : VEIL.set(1, 1, 1) });
 }
+let hudT = 0;
 function hud(dt) {
+  // numbers and the map refresh at 12Hz — identical to read, far less DOM work per frame.
+  // popups and the Frostline meter stay per-frame (flHud itself writes only on change).
+  hudT += dt;
+  if (hudT >= 1 / 12) { const hdt = hudT; hudT = 0; hudText(hdt); }
+  if (popT > 0 && (popT -= dt) <= 0) $('pop').className = 'hud off';
+  flHud();
+}
+function hudText(dt) {
   const b = game.b; $('kmh').textContent = Math.round(b.v * 3.6); shown = game.score < shown ? game.score : shown + (game.score - shown) * (1 - exp(-9 * dt)); $('pts').textContent = Math.round(shown).toLocaleString(); $('mult').textContent = game.chain > 1 ? '×' + game.chain : ''; if (game.endless) { $('sc').textContent = $('pts').textContent; $('sm').textContent = $('mult').textContent; $('sd').textContent = far(ridden(b.s)); const t = beaten ? 'New record!' : best ? 'Best ' + num(best.p) : ''; if ($('sb').textContent !== t) { $('sb').textContent = t; $('sb').className = beaten ? 'new' : ''; } if (best && !beaten && mode === 'ride' && game.score > best.p) beaten = 1; if (beaten === 1 && popT < .6 && mode === 'ride') { beaten = 2; pop('New record!', num(game.score), 'near'); snd.play('points', 2); } }
   else { $('time').textContent = clock(game.time); const gap = game.r.s - b.s, a = $('gap'); a.textContent = net.racing ? net.hud() : abs(gap) < 1.5 ? 'side by side' : NAMES[other()] + ' ' + Math.round(abs(gap)) + ' m ' + (gap > 0 ? 'ahead' : 'behind'); mapF(b.s, $('me')); if (net.racing) { const L = net.riders; ['mr', 'mr2'].forEach((id, i) => { const m = L[i], e = $(id); e.style.display = m ? '' : 'none'; if (m) { mapF(m.s, e); e.style.fill = ['#ffc531', '#ff6b4a', '#3fd8ff'][m.seat]; } }); } else mapF(game.r.s, $('mr')); }
    $('el').style.opacity = mode === 'ride' && b.u < 0 ? game.edge : 0; $('er').style.opacity = mode === 'ride' && b.u > 0 ? game.edge : 0;
-  if (popT > 0 && (popT -= dt) <= 0) $('pop').className = 'hud off';
-  flHud();
   if (mode === 'ride' && !store.get('rode')) { if (game.time > 7) $('tip').classList.add('off'); const t = game.things.find(t => !t.gone && t.s > b.s && t.s - b.s < b.v * 1.15 && abs(b.u - t.u) < t.w + .5); if (!hintJ && t) { hintJ = true; pop(coarse ? 'Swipe up!' : 'Press ' + keys.name('j'), 'to jump the obstacle', 'warn'); } const k = abs(path.curve(b.s + b.v * 1.2)); if (!hintS && !b.air && k * b.v * b.v > 7.5 && popT < .5) { hintS = true; pop(coarse ? 'Slide!' : 'Hold ' + keys.name('s'), coarse ? 'Hold left to slide.' : 'to slide through the turn.', 'warn'); } }
 }
 // the road without an end is kept going: land ahead, puddles ahead, and at every fourth gate the world is measured from a new point. everything in it moves at once, so nothing moves in the picture.

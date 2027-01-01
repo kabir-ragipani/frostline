@@ -651,3 +651,8 @@ h1.brand{margin:0;line-height:.9;font-weight:900}
   .jam{padding:8px 12px}
   .jam-ic{width:32px;height:32px}
 }
+
+/* smoothness: backdrop blur over a moving canvas is the priciest HUD effect on a phone GPU.
+   During a ride the glass goes slightly more opaque instead — same look, no per-frame blur. */
+body.ride #clock,body.ride #speed,body.ride #points,body.ride #map,body.ride #run,body.ride #flHud,body.ride #tip{
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,18,36,.78)}
