@@ -2,12 +2,13 @@
 // track plays over them, with the small procedural band kept only as a fallback.
 import { clamp, sst } from './graphics-utils.js?v=20270101.15';
 let A = null, out, N = {}, music, on = true, musicVol = 1;
+const THEME_GAIN = .74; // Kabir asked slightly louder: +3.1 dB over the old .52, still peak-safe
 let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser = null, trackBytes = null;
 let whaleBytes = null, whaleBuf = null, whaleStateName = 'idle';
 // fetch the theme bytes while the home screen idles, so ride start never waits on the network
 export function preloadTrack() {
-  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.27', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
-  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.27', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.28', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.28', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
 }
 // deep whale call MP3 (original synthesized): decoded once after wake, idle-fetched on home
 async function loadWhale() {
@@ -40,8 +41,8 @@ export function wake() {
 }
 // The theme is the primary music. It runs straight into `out` (so the mute
 // toggle, pause/visibility suspend and the compressor all apply) and bypasses
-// the procedural band's delay echo. Gain .52 puts the -18.6 LUFS track about
-// 6 dB down before the .8 master, audible on the title but under wind/SFX.
+// the procedural band's delay echo. Gain .74 puts the -18.8 LUFS instrumental
+// about 2.6 dB down before the .8 master, clear but under whale/SFX peaks.
 // The procedural band only starts if the track cannot be fetched or decoded,
 // so the game is never left silent and the two musics never compete.
 async function startTrack() {
@@ -53,7 +54,7 @@ async function startTrack() {
     const audio = await new Promise((resolve, reject) => { const p = A.decodeAudioData(buf, resolve, reject); if (p && p.then) p.then(resolve, reject); });
     trackSource = A.createBufferSource(); trackSource.buffer = audio; trackSource.loop = true;
     trackGain = A.createGain(); trackGain.gain.setValueAtTime(0, A.currentTime);
-    trackGain.gain.linearRampToValueAtTime(.52 * musicVol, A.currentTime + 1.2);
+    trackGain.gain.linearRampToValueAtTime(THEME_GAIN * musicVol, A.currentTime + 1.2);
     trackAnalyser = A.createAnalyser(); trackAnalyser.fftSize = 2048;
     trackSource.connect(trackGain); trackGain.connect(out); trackGain.connect(trackAnalyser);
     trackSource.start(); trackStateName = 'playing';
@@ -65,7 +66,7 @@ export const trackState = () => {
   return { state: trackStateName, context: A ? A.state : 'none', muted: !on, gain: trackGain ? trackGain.gain.value : 0, level };
 };
 export const mute = v => { on = !v; if (out) out.gain.setTargetAtTime(on ? .8 : 0, A.currentTime, .05); };
-export const setMusic = v => { musicVol = clamp(v, 0, 1); if (!A) return; if (trackGain) trackGain.gain.setTargetAtTime(.52 * musicVol, A.currentTime, .08); if (music) music.gain.value = .30 * musicVol; };
+export const setMusic = v => { musicVol = clamp(v, 0, 1); if (!A) return; if (trackGain) trackGain.gain.setTargetAtTime(THEME_GAIN * musicVol, A.currentTime, .08); if (music) music.gain.value = .30 * musicVol; };
 export const quiet = q => { if (A) q ? A.suspend() : A.resume(); };
 const set = (n, g, f) => { const t = A.currentTime; N[n].g.gain.setTargetAtTime(g, t, .06); if (f) N[n].b.frequency.setTargetAtTime(f, t, .08); };
 export function ride(b, wet, dead) {
