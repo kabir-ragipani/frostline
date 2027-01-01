@@ -4,7 +4,7 @@ import { RHW, START, GATE, hard } from './course-path.js?v=20270101.15';
 const G = 9.81;
 // what drives here: half its length, and how high it is where she might fly over
 export const KINDS = [{ n: 'truck', half: 1.70, top: 1.80 }, { n: 'hatch', half: 1.88, top: 1.40 }, { n: 'coupe', half: 2.02, top: 1.44 }, { n: 'taxi', half: 2.17, top: 1.60 }, { n: 'wagon', half: 2.15, top: 1.36 }, { n: 'camper', half: 2.05, top: 2.40 }];
-export const AIR = { T: 1.10, H: 1.30 };                 // a jump: seconds from wheels up to wheels down, metres at the top
+export const AIR = { T: 1.16, H: 1.62 };                 // a jump: seconds from wheels up to wheels down, metres at the top
 const FALL = .20, WARN = .30;                            // metres past the white line that end a ride, and before it where the board starts to shiver
 const CHAIN = 4.5, TAP = .24, METRE = 5, PRIZE = 1000;   // METRE, PRIZE: points for a metre and for a gate on the road without an end
 
