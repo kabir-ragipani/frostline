@@ -1,0 +1,51 @@
+/* Laptop pairing panel for the phone controller (built by js/phone-controller-host.js) */
+#padPair{position:fixed;right:max(14px,2vw);top:50%;transform:translateY(-50%);z-index:60;width:min(340px,92vw);max-height:calc(100% - 20px);overflow:auto;padding:14px 16px 16px;border-radius:26px;color:var(--text);text-align:center;background:linear-gradient(165deg,rgba(28,23,64,.96),rgba(8,8,20,.97));border:1px solid var(--line-2);box-shadow:var(--shadow),0 0 70px -22px rgba(172,49,253,.8),inset 0 1px 0 rgba(255,255,255,.12);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);font-family:var(--font-body);animation:padIn .32s var(--ease) both;scrollbar-width:thin}
+#padPair.off{display:none}
+@keyframes padIn{from{transform:translateY(-50%) translateX(20px)}} /* no opacity: panel must never sit invisible if animation stalls */
+.pad-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#padPair .logo{font-size:30px}
+#padClose{width:34px;height:34px;font-size:15px;border-radius:11px;background:rgba(255,255,255,.07);border:1px solid var(--line);display:grid;place-items:center;color:var(--text-2);transition:background .15s,color .15s}
+#padClose:hover{background:rgba(255,255,255,.14);color:#fff}
+#padPair h2{margin:2px 0 0;font:800 clamp(20px,2.9vh,24px)/1.05 var(--font-display);text-transform:uppercase;letter-spacing:.06em}
+#padQrWrap{position:relative;margin:12px auto 10px;width:fit-content;padding:10px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 14px 34px -12px rgba(172,49,253,.85);transition:box-shadow .3s}
+#padQr{line-height:0}
+#padQr svg{display:block;width:min(196px,36vh);height:min(196px,36vh)}
+.pad-done{position:absolute;inset:0;border-radius:20px;display:grid;place-content:center;justify-items:center;gap:6px;background:rgba(8,8,20,.82);color:var(--green);font:800 15px/1 var(--font-display);letter-spacing:.12em;text-transform:uppercase;opacity:0;transform:scale(.94);transition:opacity .25s,transform .35s var(--spring);pointer-events:none}
+.pad-done .ic{font-size:38px;filter:drop-shadow(0 0 14px rgba(46,230,107,.8))}
+#padPair.ok #padQrWrap{box-shadow:0 0 0 2px var(--green),0 14px 40px -8px rgba(46,230,107,.7)}
+#padPair.ok .pad-done{opacity:1;transform:none}
+.pad-state{display:flex;justify-content:center}
+#padStatus{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;border:1px solid var(--line-2);background:rgba(255,255,255,.06);font:600 13px/1 var(--font-body)}
+#padStatus i{width:8px;height:8px;border-radius:50%;background:#FFB020;box-shadow:0 0 10px #FFB020}
+#padStatus.ok{border-color:rgba(46,230,107,.5);color:#C7FFDB}
+#padStatus.ok i{background:var(--green);box-shadow:0 0 10px var(--green)}
+#padPair[data-state=reconnecting] #padStatus i{background:var(--magenta);box-shadow:0 0 10px var(--magenta);animation:padPulse 1s ease-in-out infinite}
+@keyframes padPulse{50%{opacity:.35}}
+#padPair .warn{display:flex;gap:8px;align-items:flex-start;text-align:left;margin:10px 0 0;padding:9px 11px;border-radius:13px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.36);color:#FFDA94;font:500 12px/1.45 var(--font-body)}
+#padPair .warn .ic{font-size:16px;color:var(--marigold);margin-top:1px}
+#padPair .warn b{color:#fff}
+#padPair .warn code{padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.32);color:#fff;font:600 11.5px/1 var(--font-body);white-space:nowrap}
+#padPair .kbd-note{display:flex;align-items:center;justify-content:center;gap:6px;margin:9px 0 0;font:500 12px/1 var(--font-body);color:var(--text-3)}
+#padPair .kbd-note .ic{font-size:15px}
+#padPair .btns{display:flex;gap:8px;justify-content:center;margin-top:12px}
+#padPair .btns .main{font-size:16px;padding:.66em .95em .7em;gap:.45em}
+#padPair #padNewQr{display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:0 13px;border-radius:12px;border:1px solid var(--line-2);background:rgba(255,255,255,.07);font:600 13px/1 var(--font-body);color:var(--text);transition:background .15s}
+#padPair #padNewQr:hover{background:rgba(255,255,255,.14)}
+#padPair #padNewQr .ic{font-size:17px}
+#padPill{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:61;display:none;align-items:center;gap:8px;padding:7px 15px;border-radius:99px;background:rgba(10,9,24,.86);border:1px solid var(--line-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:600 13px/1 var(--font-body);color:var(--text)}
+#padPill.show{display:inline-flex}
+#padPill i{width:8px;height:8px;border-radius:50%;background:#FFB020;box-shadow:0 0 8px #FFB020}
+#padPill.ok i{background:var(--green);box-shadow:0 0 8px var(--green)}
+@media (max-width:760px){#padPair{right:50%;transform:translate(50%,-50%)}}
+@media (max-height:560px){
+  #padPair{padding:10px 14px 12px}
+  #padPair .logo{font-size:25px}
+  #padQrWrap{margin:8px auto 8px;padding:8px}
+  #padQr svg{width:min(150px,32vh);height:min(150px,32vh)}
+  #padPair h2{font-size:19px}
+  .pad-done{border-radius:16px}
+}
+
+/* pairing polish: QR glow + clear primary action */
+#padQrWrap{box-shadow:0 0 0 1px rgba(255,255,255,.25),0 18px 44px -12px rgba(172,49,253,.95),0 0 54px -18px rgba(33,175,251,.8)}
+#padPair .btns .main{box-shadow:0 12px 30px -8px rgba(172,49,253,.85)}

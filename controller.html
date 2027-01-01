@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>FROSTLINE Controller</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="fonts.css?v=20270101.15">
+<link rel="stylesheet" href="controller.css?v=20270101.15">
+</head>
+<body>
+<!-- controller icon set: one stroke weight, inline, local -->
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="i-slide" viewBox="0 0 24 24"><path d="M3.5 18.5c4.8 0 7.4-2.4 9.6-5.2s4.3-5.1 7.4-5.1"/><path d="M3.5 13.2c4 0 6.2-2 8.3-4.6S16 4.2 20 4.6"/><path d="M17.4 20.6h3.2"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 19V6.2"/><path d="m6.4 11.6 5.6-5.6 5.6 5.6"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-tuck" viewBox="0 0 24 24"><path d="M3 8h10.5a3 3 0 1 0-3-3"/><path d="M3 12h16.5a3 3 0 1 1-3 3"/><path d="M3 16h7"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.2" y="4.8" width="4" height="14.4" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.8" y="4.8" width="4" height="14.4" rx="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 4.2v4.6h4.6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.6 11.2 12 4l8.4 7.2"/><path d="M6 9.8V19a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.8"/><path d="M10 20v-5.2h4V20"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4Z"/><path d="M15.4 8.6a4.9 4.9 0 0 1 0 6.8"/><path d="M18.4 5.6a9.1 9.1 0 0 1 0 12.8"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.5 4.5L19 7.2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11.2A8.2 8.2 0 0 0 5.4 6.9L4 8.5"/><path d="M4 4v4.8h4.8"/><path d="M4 12.8a8.2 8.2 0 0 0 14.6 4.3L20 15.5"/><path d="M20 20v-4.8h-4.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.6" width="14" height="10" rx="2.6"/><path d="M8 10.6V8a4 4 0 0 1 8 0v2.6"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.6a7.5 7.5 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8.5 8.5 0 1 1 16 0"/><path d="m12 14 4-4"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></symbol>
+  <symbol id="i-tilt" viewBox="0 0 24 24"><rect x="8" y="6" width="8" height="14" rx="2"/><path d="M4.2 9.5a8.6 8.6 0 0 1 2.6-3.2M19.8 9.5a8.6 8.6 0 0 0-2.6-3.2"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chevU" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9.5V5.8A1.8 1.8 0 0 1 5.8 4h3.7M14.5 4h3.7A1.8 1.8 0 0 1 20 5.8v3.7M20 14.5v3.7a1.8 1.8 0 0 1-1.8 1.8h-3.7M9.5 20H5.8A1.8 1.8 0 0 1 4 18.2v-3.7"/></symbol>
+  <symbol id="i-compress" viewBox="0 0 24 24"><path d="M9.5 4v3.7A1.8 1.8 0 0 1 7.7 9.5H4M20 9.5h-3.7a1.8 1.8 0 0 1-1.8-1.8V4M14.5 20v-3.7a1.8 1.8 0 0 1 1.8-1.8H20M4 14.5h3.7a1.8 1.8 0 0 1 1.8 1.8V20"/></symbol>
+</svg>
+
+<main id="pad" aria-label="FROSTLINE phone controller">
+  <button id="l2" class="trigger left" type="button" aria-label="L2 Slide, hold"><span class="t-ic"><svg class="ic"><use href="#i-slide"/></svg></span><small>L2</small><b>Slide</b></button>
+  <button id="r2" class="trigger right" type="button" aria-label="R2 Tuck speed, hold"><small>R2</small><b>Tuck</b><span class="t-ic"><svg class="ic"><use href="#i-tuck"/></svg></span></button>
+
+  <header id="top">
+    <div id="logo" class="wordmark" aria-label="FROSTLINE">FROST<span>LINE</span></div>
+    <div id="status" role="status" data-state="connecting"><i id="dot"></i><span id="statusText">Connecting</span><span id="latency"></span></div>
+    <div class="topBtns">
+      <button id="fsBtn" type="button" aria-pressed="false" aria-label="Fullscreen"><svg class="ic"><use id="fsIcon" href="#i-expand"/></svg><span id="fsLabel">Fullscreen</span></button>
+      <button id="controlsBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="ic"><use href="#i-sliders"/></svg><span>Controls</span></button>
+    </div>
+  </header>
+
+  <section id="stickZone" aria-label="Analog stick. Left and right lean Kabir. Push up to tuck.">
+    <div id="stickBase">
+      <div id="stickTicks" aria-hidden="true"></div>
+      <div id="stickGlow" aria-hidden="true"></div>
+      <div id="stickRing" aria-hidden="true"></div>
+      <div id="stickCap"><div id="stickDish"></div></div>
+      <span class="stick-hint" aria-hidden="true"><svg class="ic"><use href="#i-chevU"/></svg></span>
+    </div>
+    <div id="stickLabel">Lean</div>
+  </section>
+
+  <section id="face" aria-label="Action buttons">
+    <button id="btnSlide" class="face top slide" type="button" aria-label="Slide, hold"><svg class="ic glyph"><use href="#i-slide"/></svg><b>Slide</b></button>
+    <button id="btnJump" class="face right jump" type="button" aria-label="Jump"><svg class="ic glyph"><use href="#i-jump"/></svg><b>Jump</b></button>
+    <button id="btnTuck" class="face left tuck" type="button" aria-label="Tuck speed, hold"><svg class="ic glyph"><use href="#i-tuck"/></svg><b>Tuck</b></button>
+  </section>
+
+  <section id="panel" class="off" role="dialog" aria-label="Controller settings">
+    <div class="panelCard">
+      <div class="panelHead"><b><svg class="ic"><use href="#i-sliders"/></svg>Controls</b><button id="panelClose" type="button" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <div class="actions">
+        <button id="cPause" type="button"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+        <button id="cRestart" type="button"><svg class="ic"><use href="#i-restart"/></svg><span>Restart</span></button>
+        <button id="cMenu" type="button"><svg class="ic"><use href="#i-home"/></svg><span>Menu</span></button>
+        <button id="cSound" type="button"><svg class="ic"><use href="#i-sound"/></svg><span>Sound</span></button>
+      </div>
+      <div class="tuning">
+        <label class="row"><span><svg class="ic"><use href="#i-gauge"/></svg>Sensitivity</span>
+          <select id="cSens"><option value="0.75">Calm</option><option value="1" selected>Normal</option><option value="1.3">Sharp</option></select></label>
+        <label class="row"><span><svg class="ic"><use href="#i-dot"/></svg>Dead zone</span>
+          <select id="cDead"><option value="0.04">Small</option><option value="0.08" selected>Normal</option><option value="0.14">Large</option></select></label>
+        <label class="row"><span><svg class="ic"><use href="#i-tilt"/></svg>Tilt steering</span><input id="cTilt" type="checkbox"></label>
+      </div>
+      <div class="tools">
+        <button id="cCalibrate" type="button"><svg class="ic"><use href="#i-target"/></svg><span>Calibrate tilt</span></button>
+        <button id="cReconnect" type="button"><svg class="ic"><use href="#i-refresh"/></svg><span>Reconnect</span></button>
+      </div>
+      <button id="cDisconnect" class="danger" type="button"><svg class="ic"><use href="#i-power"/></svg><span>Disconnect</span></button>
+    </div>
+  </section>
+
+  <section id="rotate" aria-label="Rotate your phone">
+    <div class="wordmark" aria-label="FROSTLINE">FROST<span>LINE</span></div>
+    <div class="phoneIcon" aria-hidden="true"></div>
+    <b>Rotate your phone</b>
+    <div id="rotateStatus">Connecting</div>
+  </section>
+</main>
+<script type="module" src="js/controller.js?v=20270101.15"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Barlow Condensed and Outfit are bundled locally under the SIL Open Font License 1.1.
+Upstream: https://github.com/google/fonts/tree/main/ofl/barlowcondensed
+          https://github.com/google/fonts/tree/main/ofl/outfit
+The fonts are served from this folder; no Google Fonts request is made at runtime.
