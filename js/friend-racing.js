@@ -4,7 +4,7 @@
 import { THREE, sin, cos, abs, sign, min, max, clamp, sst, exp, ease, atan2, hypot, floor } from './graphics-utils.js?v=20270101.15';
 import { COURSES } from './course-data.js?v=20270101.15';
 import { RHW, START } from './course-path.js?v=20270101.15';
-import { KINDS } from './skate-game.js?v=20270101.15';
+import { KINDS } from './skate-game.js?v=20270101.34';
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { NAMES, WHO, sane } from './wardrobe-data.js?v=20270101.15';
 import { fence } from './roadside-hazards.js?v=20270101.15';

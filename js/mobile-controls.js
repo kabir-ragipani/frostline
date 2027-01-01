@@ -7,9 +7,11 @@ const $ = id => document.getElementById(id), make = (tag, cls, html = '') => { c
 const DEAD = 1.2, FULL = 16, SWIPE = 34;   // degrees that count as straight, degrees for all the way over, points a thumb must travel for a jump
 
 // ---------- how fine the picture is, from the best to the plainest. d: dots per point of the screen. ms: smoothing of edges. mir: size of the reflections. nth: a new reflection every so many pictures. fine: how carefully hair and cloth are reckoned. grass: how much of it
+// CLARITY FLOOR (Kabir, hard rule): d never drops below 1.75, the desktop render cap.
+// Adaptive steps only trim reflections/grass/cloth care, never picture sharpness.
 export const LEVELS = [
-  { d: 2, ms: 4, mir: .50, nth: 1, fine: .8, grass: 1 }, { d: 1.75, ms: 4, mir: .45, nth: 1, fine: .8, grass: .9 }, { d: 1.5, ms: 4, mir: .42, nth: 1, fine: .7, grass: .75 },
-  { d: 1.3, ms: 4, mir: .38, nth: 1, fine: .4, grass: .6 }, { d: 1.25, ms: 4, mir: .38, nth: 2, fine: .4, grass: .45 }, { d: 1.1, ms: 4, mir: .36, nth: 2, fine: .4, grass: .3 }];
+  { d: 2, ms: 4, mir: .50, nth: 1, fine: .8, grass: 1 }, { d: 1.95, ms: 4, mir: .45, nth: 1, fine: .8, grass: .9 }, { d: 1.9, ms: 4, mir: .42, nth: 1, fine: .7, grass: .75 },
+  { d: 1.85, ms: 4, mir: .38, nth: 1, fine: .4, grass: .6 }, { d: 1.8, ms: 4, mir: .38, nth: 2, fine: .4, grass: .45 }, { d: 1.75, ms: 4, mir: .36, nth: 2, fine: .4, grass: .3 }];
 const MOST = 2.3e6;                        // dots in one picture, however big the screen (a tablet)
 
 export class Phone {
@@ -17,7 +19,7 @@ export class Phone {
   constructor(o) {
     this.o = o; this.at = null; this.zero = null; this.samples = []; this.calSince = 0; this.angle = null; this.steer = 0; this.hold = false; this.seen = 0; this.asked = false; this.sensorSeen = false; this.fallback = false; this.dragSteer = 0; this.dragId = null; this.dragX0 = 0; this.ways = 'tilt'; this.arrow = 0;   // Kabir: phone steering is tilt only, no arrow buttons
     this.fingers = new Map();
-    const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent), was = o.store.get('fine'); this.level = Number.isInteger(was) ? clamp(was, 0, LEVELS.length - 1) : apple ? 1 : 2; this.fresh();
+    const was = o.store.get('fine34'); this.level = Number.isInteger(was) ? clamp(was, 0, LEVELS.length - 1) : 0;   // full clarity first; old 'fine' levels (down to 1.1x) are ignored this.fresh();
     this.build(); this.listen(); this.show();
   }
   // ---------- the screen
@@ -134,7 +136,7 @@ export class Phone {
     this.top = min(this.level + 1, LEVELS.length - 1); if (this.level >= LEVELS.length - 1) { this.keep(); return; }
     if (!this.test) this.test = { f, from: this.level, n: 0 }; this.set(this.level + (f > 30 ? 2 : 1));
   }
-  keep() { if (this.kept !== this.level) this.o.store.set('fine', this.kept = this.level); }
+  keep() { if (this.kept !== this.level) this.o.store.set('fine34', this.kept = this.level); }
   // a screen that shows 120 pictures a second gets every second one: half the heat, and an even pace
   pass(t) { if (t - (this.drawn || 0) < 10.2) return false; this.drawn = t; return true; }
   // the time between two pictures, without the little stumbles of the clock

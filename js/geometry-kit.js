@@ -2,7 +2,7 @@
 // which knows bark, planks, plaster, roof tiles, windows, stone walls, zinc and concrete apart.
 import { THREE, COMMON_F, mat, hex, sin, cos, max, PI } from './graphics-utils.js?v=20270101.15';
 import { LIT } from './lighting.js?v=20270101.15';
-import { CLOUDY } from './terrain-renderer.js?v=20270101.15';
+import { CLOUDY } from './terrain-renderer.js?v=20270101.34';
 // what a part is made of
 export const M = { paint: 0, concrete: 1, bark: 2, wood: 3, plaster: 4, tile: 5, terra: 6, window: 7, stone: 8, zinc: 9, glow: 10, tin: 11, sign: 12, rubber: 13, slate: 14, mirror: 15, rock: 16 };
 const v = new THREE.Vector3(), w = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), nm = new THREE.Matrix3(), ID = new THREE.Matrix4();

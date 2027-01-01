@@ -1,7 +1,7 @@
 // Trees and bushes with a real shape: trunks and boughs that fork, and on them hundreds of small pictures of twigs, each one lit by where it hangs in the crown.
 import { THREE, U, COMMON_F, NOISE, DAPPLE, GAP, mat, hex, rng, mix, clamp, sin, cos, abs, max, min, sqrt, PI } from './graphics-utils.js?v=20270101.15';
 import { LIT, castMat } from './lighting.js?v=20270101.15';
-import { CLOUDY } from './terrain-renderer.js?v=20270101.15';
+import { CLOUDY } from './terrain-renderer.js?v=20270101.34';
 import { CLEAR } from './roadside-plants.js?v=20270101.15';
 import { draw } from './sky-renderer.js?v=20270101.15';
 import { Kit, M } from './geometry-kit.js?v=20270101.15';

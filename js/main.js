@@ -6,7 +6,7 @@ import { skyMesh, full, CAM } from './sky-renderer.js?v=20270101.15';
 import { CLEAR } from './roadside-plants.js?v=20270101.15';
 import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage } from './world-builder.js?v=20270101.15';
 import { Rider, people } from './skater-model.js?v=20270101.15';
-import { autopilot } from './skate-game.js?v=20270101.33';
+import { autopilot } from './skate-game.js?v=20270101.34';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
 import * as snd from './sound-engine.js?v=20270101.32';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
@@ -15,12 +15,12 @@ import { Locker } from './wardrobe-ui.js?v=20270101.15';
 import { relight, SunMap } from './lighting.js?v=20270101.15';
 import { Lens } from './camera-lens.js?v=20270101.15';
 import { fence, aside, clearly } from './roadside-hazards.js?v=20270101.15';
-import { bakeGround, pictures } from './terrain-renderer.js?v=20270101.15';
+import { bakeGround, pictures } from './terrain-renderer.js?v=20270101.34';
 import { Glow } from './skateboard-wheels.js?v=20270101.15';
 import { lamps } from './night-lighting.js?v=20270101.15';
 import { Flakes } from './snow-effects.js?v=20270101.15';
 import { Friends, isCode } from './friend-racing.js?v=20270101.15';
-import { Phone } from './mobile-controls.js?v=20270101.33';
+import { Phone } from './mobile-controls.js?v=20270101.34';
 import * as keys from './keyboard-controls.js?v=20270101.15';
 import { initPhoneController } from './phone-controller-host.js?v=20270101.32';
 import { icon } from './ui-icons.js?v=20270101.15';
@@ -35,8 +35,8 @@ let scale = 1, main, mir, phone = null;   // phone: thumbs, tilting and how fine
 let qualityMul = 1, steerK = 1, musicVol = 1;   // settings: picture sharpness, keyboard lean, theme volume
 const lens = new Lens(R, lite, calm), VEIL = new THREE.Color();
 function size() {
-  const w = innerWidth, h = innerHeight, d = phone ? phone.dots(w, h) : min(devicePixelRatio || 1, 1.75) * scale * qualityMul; const out = min(devicePixelRatio || 1, phone ? max(d, min(2, phone.q.d * 1.35)) : 2); R.setPixelRatio(1); R.setSize(Math.round(w * out), Math.round(h * out), false); const W = max(2, Math.round(w * d)), H = max(2, Math.round(h * d)); for (const t of [main, mir]) { t?.depthTexture?.dispose(); t?.dispose(); }
-  main = lens.target(W, H, phone ? phone.q.ms : 4); lens.size(W, H, w / h); mir = new THREE.WebGLRenderTarget(W * (phone ? phone.q.mir : .66) | 0, H * (phone ? phone.q.mir : .66) | 0, { samples: coarse ? 0 : 4 }); mirror.value = mir.texture; res.value.set(W, H); C.aspect = w / h; C.updateProjectionMatrix(); frameOffset(); if (game && me && !busy) draw();
+  const w = innerWidth, h = innerHeight, d = phone ? min(2, phone.dots(w, h) * qualityMul) : min(devicePixelRatio || 1, 1.75) * scale * qualityMul; const out = min(devicePixelRatio || 1, phone ? max(d, min(2, phone.q.d * 1.35)) : 2); R.setPixelRatio(1); R.setSize(Math.round(w * out), Math.round(h * out), false); const W = max(2, Math.round(w * d)), H = max(2, Math.round(h * d)); for (const t of [main, mir]) { t?.depthTexture?.dispose(); t?.dispose(); }
+  main = lens.target(W, H, phone ? phone.q.ms : 4); lens.size(W, H, w / h); mir = new THREE.WebGLRenderTarget(W * (phone ? phone.q.mir : .66) | 0, H * (phone ? phone.q.mir : .66) | 0, { samples: 4 }); mirror.value = mir.texture; res.value.set(W, H); C.aspect = w / h; C.updateProjectionMatrix(); frameOffset(); if (game && me && !busy) draw();
 }
 // who rides (me), who is raced (foe), and what both of them wear
 // Kabir is the main character: the Gen Z rider (alex slot), default first character.
@@ -67,7 +67,7 @@ async function load(c, first) {
   for (const st of [race, wild]) if (st) { scene.remove(st.world.group, st.things.group); st.world.dispose(); st.things.dispose(); st.wet?.drop(); } race = wild = null; skyT?.dispose(); sheetT?.dispose();
   const az = c.sunAz * D2R, el = c.sunEl * D2R; U.uSun.value.set(sin(az) * cos(el), sin(el), -cos(az) * cos(el)); U.uHaze.value.set(c.haze); U.uHazeK.value = c.hazeK; U.uShade.value.set(c.shade); U.uLight.value.set(c.light); U.uWet.value = c.wet; U.uDark.value = U.uAurora.value = c.dark || 0; U.uLampN.value = c.lamps ? 8 : 0; U.uSnow.value = c.snow || 0;
   await prepare(c); U.uUmbra.value.set(...(c.umbra || [.089, .104, .176]));   // the colour of the shadows
-  tell('Painting the sky', .5); await rest(); skyT = bakeSky(R, c, min(R.capabilities.maxTextureSize, phone ? phone.level < 2 ? 6144 : 4096 : 8192)); sky.material.uniforms.uSky.value = U.uSkyT.value = skyT.texture;
+  tell('Painting the sky', .5); await rest(); skyT = bakeSky(R, c, min(R.capabilities.maxTextureSize, 8192)); sky.material.uniforms.uSky.value = U.uSkyT.value = skyT.texture;
   await pictures(); landT?.dispose(); landT = bakeGround(R, lite); sunMap?.dispose(); sunMap = relight(c) ? new SunMap(lite) : null;
   tell('Shaping the road', .7); await rest(); sheetT = bakePlants(R, c); const P = new Path(c), w = new World(R, P, c, sheetT.texture, mirror, res, lite, landT), wet = soak(P);
   tell('Finishing touches', .9); await rest(); const g = new Game(P, c); if (!me) { for (const w of [who, other()]) arrive(w, P); me = crew[who]; foe = crew[other()]; } use(race = { path: P, world: w, game: g, things: new Things(g, P), wetAt: wet }); drawMap(); busy = false; again(true); if (play === 'endless') ready(); tell('', 1); R.compile(scene, C);

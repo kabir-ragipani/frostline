@@ -1,7 +1,7 @@
 // The land the road runs through: asphalt under rainwater, grass banks, poles and wires, rails, signs and the finish gate.
 import { THREE, at, rng, clamp, sin, abs, max, min, floor, PI } from './graphics-utils.js?v=20270101.15';
 import { RHW, START, GATE, SPAN, HEAP } from './course-path.js?v=20270101.15';
-import { roadMat, landMat } from './terrain-renderer.js?v=20270101.15';
+import { roadMat, landMat } from './terrain-renderer.js?v=20270101.34';
 import { caster, castMat, around } from './lighting.js?v=20270101.15';
 import { Kit, kitMat } from './geometry-kit.js?v=20270101.15';
 import { leafMats, plantLeaves } from './roadside-trees.js?v=20270101.15';

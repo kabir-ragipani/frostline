@@ -1,7 +1,7 @@
 // Grass, blade by blade: thick at the road, thinner up the slopes, and the wind runs through it in waves.
 import { THREE, U, COMMON_F, DAPPLE, GAP, mat, hex, rng, sin, cos, abs, max, min, PI } from './graphics-utils.js?v=20270101.15';
 import { LIT } from './lighting.js?v=20270101.15';
-import { GROUND } from './terrain-renderer.js?v=20270101.15';
+import { GROUND } from './terrain-renderer.js?v=20270101.34';
 import { RHW } from './course-path.js?v=20270101.15';
 import { stage } from './game-stage.js?v=20270101.15';
 // one tuft: thirteen blades of two bends each

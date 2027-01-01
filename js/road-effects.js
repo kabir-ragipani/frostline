@@ -1,7 +1,7 @@
 // Everything small that flies: spray off the wet road, petals, leaves, sparks of water, dust. And the traffic and obstacles.
 import { THREE, U, COMMON_F, WETNESS, FLAT_V, mat, paint, ink, shadowMat, Pile, at, hex, sin, cos, clamp, PI } from './graphics-utils.js?v=20270101.15';
 import { EL0, EL1 } from './sky-renderer.js?v=20270101.15';
-import { KINDS } from './skate-game.js?v=20270101.15';
+import { KINDS } from './skate-game.js?v=20270101.34';
 import { LIT, sunny, caster, castMat } from './lighting.js?v=20270101.15';
 import { Kit } from './geometry-kit.js?v=20270101.15';
 import { hurdles, under } from './roadside-props.js?v=20270101.15';
