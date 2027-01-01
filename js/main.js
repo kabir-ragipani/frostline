@@ -8,7 +8,7 @@ import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { autopilot } from './skate-game.js?v=20270101.15';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
-import * as snd from './sound-engine.js?v=20270101.15';
+import * as snd from './sound-engine.js?v=20270101.16';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
 import { quick } from './cloth-dynamics.js?v=20270101.15';
 import { Locker } from './wardrobe-ui.js?v=20270101.15';
@@ -316,6 +316,6 @@ Object.assign(window.FROSTLINE, { lens, U, get phone() { return phone; }, get pa
 // harmless test snapshot (no UI): lets QA assert controller input really moves the game
 window.__skate = () => ({ mode, play, course: course?.id, paused, padPending, padConnected: pad.connected, transport: pad.transport,
   padState: { ...pad.state }, lastInputAt: pad.lastInputAt, inputCount: pad.inputCount,
-  s: game?.b?.s, u: game?.b?.u, v: game?.b?.v, score: game?.score, fullscreen: !!document.fullscreenElement });
+  s: game?.b?.s, u: game?.b?.u, v: game?.b?.v, score: game?.score, track: snd.trackState(), fullscreen: !!document.fullscreenElement });
 (async () => { try { document.fonts?.load?.('700 40px "Barlow Condensed"').catch(() => { }); await load(course, true); title(); $('load').classList.add('off'); requestAnimationFrame(loop); invited(); } catch (e) { clearTimeout(slowT); console.error(e); const io = /picture|fetch|network|load|\b\d{3}$/i.test(e.message); fail(io ? 'Couldn\u2019t load the game' : 'WebGL 2 needed', io ? 'Check your connection and try again.' : 'Open FROSTLINE in a newer browser.'); } })();
 setInterval(() => { if (!busy) $("load").classList.add("off"); }, 200);

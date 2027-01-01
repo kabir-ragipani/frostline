@@ -1,14 +1,42 @@
-// All sound is made here: wheels, wind, the slide, the knocks, and a small band that plays along.
+// Wheels, wind, the slide and the knocks are made here; the FROSTLINE theme
+// track plays over them, with the small procedural band kept only as a fallback.
 import { clamp, sst } from './graphics-utils.js?v=20270101.15';
 let A = null, out, N = {}, music, on = true;
+let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser = null;
 const noise = (a, s = 2) => { const b = a.createBuffer(1, a.sampleRate * s, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
 export function wake() {
   if (A) { A.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { A = new C(); } catch (e) { return; }
   out = A.createGain(); out.gain.value = on ? .8 : 0; const comp = A.createDynamicsCompressor(); out.connect(comp); comp.connect(A.destination); N.buf = noise(A);
   const loop = (type, f, q) => { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = N.buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(0, Math.random() * 2); return { b, g }; };
   N.wind = loop('bandpass', 500, .6); N.roll = loop('lowpass', 210, .8); N.grit = loop('bandpass', 1500, 1.1); N.wet = loop('highpass', 4200, .4); N.slide = loop('bandpass', 2300, 3.2); N.edge = loop('bandpass', 320, 4);
-  music = A.createGain(); music.gain.value = .30; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; music.connect(lp); lp.connect(out); const dl = A.createDelay(1), fb = A.createGain(), wet = A.createGain(); dl.delayTime.value = .417; fb.gain.value = .34; wet.gain.value = .32; music.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out); band();
+  music = A.createGain(); music.gain.value = .30; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; music.connect(lp); lp.connect(out); const dl = A.createDelay(1), fb = A.createGain(), wet = A.createGain(); dl.delayTime.value = .417; fb.gain.value = .34; wet.gain.value = .32; music.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out); startTrack();
 }
+// The theme is the primary music. It runs straight into `out` (so the mute
+// toggle, pause/visibility suspend and the compressor all apply) and bypasses
+// the procedural band's delay echo. Gain .52 puts the -18.6 LUFS track about
+// 6 dB down before the .8 master, audible on the title but under wind/SFX.
+// The procedural band only starts if the track cannot be fetched or decoded,
+// so the game is never left silent and the two musics never compete.
+async function startTrack() {
+  if (trackStateName !== 'idle') return; trackStateName = 'loading';
+  try {
+    const res = await fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.16', import.meta.url));
+    if (!res.ok) throw new Error('theme fetch ' + res.status);
+    const buf = await res.arrayBuffer();
+    const audio = await new Promise((resolve, reject) => { const p = A.decodeAudioData(buf, resolve, reject); if (p && p.then) p.then(resolve, reject); });
+    trackSource = A.createBufferSource(); trackSource.buffer = audio; trackSource.loop = true;
+    trackGain = A.createGain(); trackGain.gain.setValueAtTime(0, A.currentTime);
+    trackGain.gain.linearRampToValueAtTime(.52, A.currentTime + 1.2);
+    trackAnalyser = A.createAnalyser(); trackAnalyser.fftSize = 2048;
+    trackSource.connect(trackGain); trackGain.connect(out); trackGain.connect(trackAnalyser);
+    trackSource.start(); trackStateName = 'playing';
+  } catch (e) { trackStateName = 'fallback'; band(); }
+}
+export const trackState = () => {
+  let level = 0;
+  if (trackAnalyser) { const d = new Float32Array(trackAnalyser.fftSize); trackAnalyser.getFloatTimeDomainData(d); level = Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length); }
+  return { state: trackStateName, context: A ? A.state : 'none', muted: !on, gain: trackGain ? trackGain.gain.value : 0, level };
+};
 export const mute = v => { on = !v; if (out) out.gain.setTargetAtTime(on ? .8 : 0, A.currentTime, .05); };
 export const quiet = q => { if (A) q ? A.suspend() : A.resume(); };
 const set = (n, g, f) => { const t = A.currentTime; N[n].g.gain.setTargetAtTime(g, t, .06); if (f) N[n].b.frequency.setTargetAtTime(f, t, .08); };
