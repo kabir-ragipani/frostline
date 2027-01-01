@@ -183,73 +183,102 @@ class Sparks {
 // Procedural smooth body (rings along a tapered profile), wing fins/fluke, custom shader:
 // snow-ice body, pale grooved belly, cyan glow seams in the Silver Braid palette, fresnel rim.
 const WH_V = /* glsl */`
-attribute float aT;uniform float uTime;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;
+attribute float aT;uniform float uTime;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;varying vec3 vL;
 void main(){vUv=uv;vT=aT;vec3 p=position;
- float sway=sin(uTime*2.7-aT*5.6);
- p.y+=sway*.62*pow(1.-aT,1.6);
- p.x+=cos(uTime*2.7-aT*5.6)*.20*pow(1.-aT,2.);
- vY=position.y/3.0;
+ // spine wave: gentle at the head, powerful through the tail stock
+ float tail=pow(1.-aT,1.7);
+ p.y+=sin(uTime*2.45-aT*6.4)*.95*tail;
+ p.x+=cos(uTime*2.45-aT*6.4)*.28*tail*tail;
+ // breathing roll of the whole body
+ float br=sin(uTime*1.15)*.035*(.35+.65*aT);
+ float c=cos(br),sn=sin(br);p.xy=mat2(c,-sn,sn,c)*p.xy;
+ vY=position.y/2.85;vL=position;
  vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;
  vN=normalize(mat3(modelMatrix)*normal);
  gl_Position=projectionMatrix*viewMatrix*w;}`;
 const WH_F = /* glsl */`
-precision highp float;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;
-uniform float uTime,uNight,uGlowK;uniform vec3 uBody,uBelly,uGlow,uSun;
+precision highp float;varying vec2 vUv;varying vec3 vN;varying vec3 vW;varying float vT;varying float vY;varying vec3 vL;
+uniform float uTime,uNight,uGlowK;uniform vec3 uBody,uBelly,uGlow,uSun,uDeep;
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+ mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){
  vec3 N=normalize(vN);vec3 V=normalize(cameraPosition-vW);
  float ang=vUv.y*6.28318;float sa=sin(ang);float ca=cos(ang);
- float belly=clamp((-vY+.18)/.75,0.,1.);
- vec3 base=mix(uBody,uBelly,belly*.85);
- // throat/belly grooves running along the body, only underneath the head half
- float groove=0.;
- if(vY<-.12&&vT>.52){groove=pow(.5+.5*sin(ang*22.),6.)*clamp((vT-.52)/.2,0.,1.)*clamp((-vY-.12)/.5,0.,1.);}
- base*=1.-groove*.20;
- // mouth line curving under the head
- float mouth=exp(-pow((sa+.28)*7.,2.))*clamp((vT-.84)/.08,0.,1.)*clamp(abs(ca)*2.,0.,1.);
- base*=1.-mouth*.38;
+ // countershading like the key art: deep blue back, ice flanks, white throat/belly
+ float belly=clamp((-vY+.10)/.82,0.,1.);
+ float back=clamp((vY-.08)/.85,0.,1.);
+ vec3 base=mix(uBody,uBelly,pow(belly,1.25)*.94);
+ base=mix(base,uDeep,back*.72);
+ // mottled snow/ice patches, denser on the back
+ float mot=noise(vL*1.35)*.55+noise(vL*4.2)*.45;
+ base=mix(base,vec3(.96,.99,1.),clamp((mot-.58)*1.5,0.,1.)*(.25+.55*back));
+ base*= .92+.13*mot;
+ // ventral throat pleats: fine longitudinal grooves under head and chest
+ float pleatZone=clamp((vT-.48)/.18,0.,1.)*clamp((-vY-.02)/.55,0.,1.);
+ float pleat=pow(.5+.5*sin(ang*30.+sin(vT*9.)*.7),7.)*pleatZone;
+ base*=1.-pleat*.26;
+ // mouth line: long curve sweeping back from the blunt rostrum
+ float mouthY=-.30-.22*clamp((.96-vT)/.30,0.,1.);
+ float mouth=exp(-pow((sa-mouthY)*10.,2.))*clamp((vT-.66)/.10,0.,1.)*clamp(abs(ca)*2.4,0.,1.);
+ base*=1.-mouth*.48;
+ // eye patch shading so the eye sits in a believable socket
+ float eyeD=length(vec2((vT-.875)*24.,(sa+.24)*3.2));
+ base*=1.-exp(-eyeD*eyeD*1.4)*.30*clamp(abs(ca)*2.,0.,1.);
+ // blowhole slit on top of the head
+ float blow=exp(-pow((vT-.925)*34.,2.))*exp(-pow(ca*7.,2.))*clamp(sa,0.,1.);
+ base*=1.-blow*.45;
  vec3 L=normalize(mix(vec3(-.45,.82,.35),vec3(.35,.65,-.4),uNight));
  float dif=clamp(dot(N,L)*.5+.5,0.,1.);
- vec3 col=base*(.34+.78*dif*dif)*uSun;
- // soft sky bounce from above, snow bounce from below
- col+=base*vec3(.20,.26,.34)*clamp(N.y,0.,1.)*(1.-uNight*.55);
- col+=base*vec3(.16,.20,.26)*clamp(-N.y,0.,1.);
- // specular sheen, wet ice
- vec3 H=normalize(L+V);col+=uSun*pow(clamp(dot(N,H),0.,1.),64.)*.55;
- // cyan glow seams along both flanks, pulses travelling head-ward, matching the line
- float seam=exp(-pow((sa+.34)*9.,2.))*clamp(abs(ca)*1.8,0.,1.);
- float seam2=exp(-pow((sa-.55)*11.,2.))*clamp(abs(ca)*1.8,0.,1.)*.22;
- float pulse=.78+.22*sin(vT*26.-uTime*4.2);
- col+=uGlow*(seam+seam2)*pulse*uGlowK;
- // fresnel rim: aurora edge so the silhouette reads against snow and sky
- float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
- col+=uGlow*fr*(.34+.28*uNight)*uGlowK;
- // snow sparkle dusting on the back
- float sp=step(.986,hash(floor(vW*7.)))*clamp(N.y,0.,1.);
- col+=vec3(1.)*sp*.5;
+ vec3 col=base*(.30+.86*dif*dif)*uSun;
+ col+=base*vec3(.16,.23,.33)*clamp(N.y,0.,1.)*(1.-uNight*.5);
+ col+=base*vec3(.14,.19,.27)*clamp(-N.y,0.,1.);
+ // wet-ice specular: tight sun glint + broad sheen
+ vec3 H=normalize(L+V);
+ col+=uSun*pow(clamp(dot(N,H),0.,1.),110.)*.85;
+ col+=uGlow*pow(clamp(dot(N,H),0.,1.),18.)*.10*uGlowK;
+ // elegant glow seams following the throat-pleat flow, not neon stripes
+ float seam=exp(-pow((sa+.30+.16*sin(vT*7.))*13.,2.))*clamp(abs(ca)*2.,0.,1.)*clamp((vT-.18)/.25,0.,1.);
+ float seam2=exp(-pow((sa-.48)*15.,2.))*clamp(abs(ca)*2.,0.,1.)*.30;
+ float pulse=.72+.28*sin(vT*22.-uTime*3.6);
+ col+=uGlow*(seam+seam2)*pulse*uGlowK*.85;
+ // aurora fresnel rim
+ float fr=pow(1.-clamp(dot(N,V),0.,1.),3.2);
+ col+=uGlow*fr*(.30+.34*uNight)*uGlowK;
+ col+=vec3(1.,.82,.55)*fr*.10*(1.-uNight);
+ // snow sparkle on the back
+ float sp=step(.99,hash(floor(vW*8.)))*clamp(N.y,0.,1.);
+ col+=vec3(1.)*sp*.55;
  gl_FragColor=vec4(col,1.);}`;
 
 function whaleBodyGeo() {
-  const NR = 60, NS = 30, L = 24;
-  const prof = [[0,.16],[.07,.42],[.18,.68],[.32,.90],[.48,1],[.63,1],[.78,.95],[.90,.82],[.97,.58],[1,.20]];
+  const NR = 84, NS = 40, L = 27;
+  // humpback profile: narrow tail stock, deep chest, blunt broad rostrum
+  const prof = [[0,.10],[.05,.26],[.12,.42],[.22,.63],[.35,.84],[.50,.97],[.64,1],[.76,.99],[.86,.94],[.93,.84],[.975,.58],[1,.18]];
   const radius = t => {
     for (let i = 0; i < prof.length - 1; i++) {
       const [t0, r0] = prof[i], [t1, r1] = prof[i + 1];
-      if (t <= t1) { const k = (t - t0) / (t1 - t0), s = k * k * (3 - 2 * k); return (r0 + (r1 - r0) * s) * 3.0; }
+      if (t <= t1) { const k = (t - t0) / (t1 - t0), s = k * k * (3 - 2 * k); return (r0 + (r1 - r0) * s) * 2.85; }
     }
-    return .26;
+    return .3;
   };
   const pos = [], nor = [], uv = [], at = [], idx = [];
   for (let i = 0; i <= NR; i++) {
-    const t = i / NR, r = radius(t), z = (t - .48) * L;
-    const wide = 1 + .16 * sst(.55, .95, t);           // broad humpback head
-    const arch = .55 * sin(t * Math.PI) - .3 * sst(.8, 1, t);
+    const t = i / NR, r = radius(t), z = (t - .47) * L;
+    const wide = .82 + .38 * sst(.45, .92, t);          // head much wider than tail stock
+    const arch = .65 * sin(t * Math.PI) - .55 * sst(.82, 1, t); // rostrum dips
+    const jaw = .38 * sst(.62, .9, t);                  // throat pouch bulge
     for (let j = 0; j <= NS; j++) {
       const a = j / NS * TAU, ca = cos(a), sa = sin(a);
-      let x = ca * r * wide, y = sa * r * .94;
-      if (y < 0) y *= .80;                              // flatter belly
+      let x = ca * r * wide, y = sa * r;
+      if (y > 0) y *= .88;                              // flatter back
+      else y = y * .82 - jaw * (-sa);                   // rounded belly + jaw
+      // dorsal ridge toward the tail
+      y += .22 * sst(.35, .05, t) * Math.pow(Math.max(0, sa), 6) * (1 - Math.abs(ca));
       pos.push(x, y + arch, z); uv.push(t, j / NS); at.push(t);
-      const n = new THREE.Vector3(ca / wide, sa / .94, 0).normalize(); nor.push(n.x, n.y, n.z);
+      const n = new THREE.Vector3(ca / wide, sa, (radius(Math.min(1,t+.01))-radius(Math.max(0,t-.01))) * -1.4).normalize();
+      nor.push(n.x, n.y, n.z);
     }
   }
   for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) {
@@ -263,15 +292,17 @@ function whaleBodyGeo() {
   g.setIndex(idx);
   return g;
 }
-// a tapered wing: pectoral fin or one half of the tail fluke. spans +x, sweeps back -z
-function whaleWingGeo(len, chord, sweep, droop) {
-  const NX = 12, NZ = 5, pos = [], nor = [], uv = [], at = [], idx = [];
+// long humpback pectoral fin / tail fluke half: scalloped leading edge, cambered, tapered tip
+function whaleWingGeo(len, chord, sweep, droop, scallop = 0) {
+  const NX = 18, NZ = 7, pos = [], nor = [], uv = [], at = [], idx = [];
   for (let i = 0; i <= NX; i++) {
-    const k = i / NX, x = k * len, c = chord * (1 - .72 * k * k) * (0.35 + 0.65 * sst(0, .18, k));
+    const k = i / NX, x = k * len;
+    const c = chord * (1 - .78 * Math.pow(k, 1.7)) * (0.30 + 0.70 * sst(0, .16, k));
+    const lead = scallop * .16 * Math.sin(k * 22) * (1 - k);
     for (let j = 0; j <= NZ; j++) {
-      const m = j / NZ, z = (0.5 - m) * c - sweep * k * k;
-      const y = -droop * k * k + .14 * sin(m * Math.PI) * (1 - k);
-      pos.push(x, y, z); nor.push(0, 1, 0); uv.push(.62 + k * .1, .25); at.push(.62);
+      const m = j / NZ, z = (0.5 - m) * c - sweep * k * k + lead * (1 - m);
+      const y = -droop * k * k + .20 * sin(m * Math.PI) * (1 - k) - .10 * m * m;
+      pos.push(x, y, z); nor.push(0, 1, 0); uv.push(.60 + k * .12, .22 + m * .1); at.push(.60);
     }
   }
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
@@ -282,15 +313,15 @@ function whaleWingGeo(len, chord, sweep, droop) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
-  g.setIndex(idx);
+  g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
 function whaleDorsalGeo() {
-  const pos = [], nor = [], uv = [], at = [], idx = [], NX = 10;
+  const pos = [], nor = [], uv = [], at = [], idx = [], NX = 14;
   for (let i = 0; i <= NX; i++) {
-    const k = i / NX, z = (0.5 - k) * 3.4, h = 1.25 * sin(Math.PI * Math.pow(k, .8)) * (1 - .35 * k);
-    pos.push(0, 0, z, 0, h, z - .55 * k); nor.push(1, 0, 0, 1, 0, 0);
-    uv.push(.4, .25, .4, .25); at.push(.4, .4);
+    const k = i / NX, z = (0.5 - k) * 3.8, h = 1.45 * sin(Math.PI * Math.pow(k, .75)) * (1 - .3 * k);
+    pos.push(0, 0, z, 0, h, z - .8 * k); nor.push(1, 0, 0, 1, 0, 0);
+    uv.push(.34, .25, .34, .25); at.push(.34, .34);
   }
   for (let i = 0; i < NX; i++) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
   const g = new THREE.BufferGeometry();
@@ -298,54 +329,70 @@ function whaleDorsalGeo() {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
-  g.setIndex(idx);
+  g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
 export class SnowWhale {
   constructor() {
-    this.uW = { uNight: { value: 0 }, uGlowK: { value: 1 },
-      uBody: { value: hex('#bcd6e8') }, uBelly: { value: hex('#ffffff') },
+    this.uW = { uNight: { value: 0 }, uGlowK: { value: .62 },
+      uBody: { value: hex('#a8cde8') }, uBelly: { value: hex('#f4fbff') }, uDeep: { value: hex('#4a7fab') },
       uGlow: { value: hex('#35c8ff') }, uSun: { value: hex('#fff1dd') } };
     const m = mat({ side: THREE.DoubleSide, vertexShader: WH_V, fragmentShader: WH_F, uniforms: this.uW });
-    this.uW2 = { uNight: { value: 0 }, uGlowK: { value: .3 },
-      uBody: { value: hex('#9dbfd6') }, uBelly: { value: hex('#dfeef8') },
+    this.uW2 = { uNight: { value: 0 }, uGlowK: { value: .34 },
+      uBody: { value: hex('#93bcd9') }, uBelly: { value: hex('#a9cbe4') }, uDeep: { value: hex('#406f99') },
       uGlow: { value: hex('#35c8ff') }, uSun: { value: hex('#fff1dd') } };
     const m2 = mat({ side: THREE.DoubleSide, vertexShader: WH_V, fragmentShader: WH_F, uniforms: this.uW2 });
-    this.group = new THREE.Group();
+    this.group = new THREE.Group(); this.group.scale.setScalar(1.16);
     const body = new THREE.Mesh(whaleBodyGeo(), m); body.frustumCulled = false; body.renderOrder = 60;
-    this.group.add(body);
-    const finGeo = whaleWingGeo(5.6, 1.9, 2.6, 1.5);
+    this.group.add(body); this.body = body;
+    this.fins = []; this.flukes = [];
+    const finGeo = whaleWingGeo(7.4, 2.1, 3.4, 2.0, 1);
+    const flukeGeo = whaleWingGeo(5.2, 2.7, 2.5, .7, 0);
     for (const side of [1, -1]) {
       const fin = new THREE.Mesh(finGeo, m2); fin.frustumCulled = false; fin.renderOrder = 60;
-      fin.position.set(side * 2.35, -1.3, 4.6); fin.scale.x = side; fin.rotation.z = side * -.18;
-      this.group.add(fin);
-      const fluke = new THREE.Mesh(whaleWingGeo(4.3, 2.2, 1.9, .55), m2);
+      fin.position.set(side * 2.55, -1.55, 5.2); fin.scale.x = side; fin.rotation.z = side * -.22; fin.rotation.y = side * -.12;
+      fin.userData.side = side; this.group.add(fin); this.fins.push(fin);
+      const fluke = new THREE.Mesh(flukeGeo, m2);
       fluke.frustumCulled = false; fluke.renderOrder = 60;
-      fluke.position.set(side * .18, .2, -11.2); fluke.scale.x = side; fluke.rotation.y = side * .16; fluke.rotation.x = -.22;
-      this.group.add(fluke);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(.21, 14, 10),
-        new THREE.MeshBasicMaterial({ color: 0x0a1a26 }));
-      eye.position.set(side * 2.72, -.6, 9.1); this.group.add(eye);
-      const glint = new THREE.Mesh(new THREE.SphereGeometry(.065, 8, 6),
-        new THREE.MeshBasicMaterial({ color: 0xbdf3ff }));
-      glint.position.set(side * 2.87, -.47, 9.24); this.group.add(glint);
+      fluke.position.set(side * .16, .25, -12.4); fluke.scale.x = side; fluke.rotation.y = side * .20; fluke.rotation.x = -.26;
+      fluke.userData.side = side; this.group.add(fluke); this.flukes.push(fluke);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.22, 18, 14),
+        new THREE.MeshBasicMaterial({ color: 0x06141f }));
+      eye.position.set(side * 3.02, -.72, 10.15); this.group.add(eye);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xd8f7ff }));
+      glint.position.set(side * 3.24, -.52, 10.34); this.group.add(glint);
     }
     const dorsal = new THREE.Mesh(whaleDorsalGeo(), m2);
     dorsal.frustumCulled = false; dorsal.renderOrder = 60;
-    dorsal.position.set(0, 2.35, -3.4); this.group.add(dorsal);
+    dorsal.position.set(0, 2.15, -4.6); this.group.add(dorsal);
+    // snow ridge mound that travels with it under the surface
+    this.ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12),
+      new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: .34, depthWrite: false }));
+    this.ridge.scale.set(4.6, .85, 13); this.ridge.position.y = -2.5; this.ridge.renderOrder = 58;
+    this.group.add(this.ridge);
     this.group.visible = false;
-    this.side = 1; this.depth = -4; this.breach = false; this.sprayed = 0;
+    this.side = 1; this.depth = -4; this.breach = false; this.sprayed = 0; this.t = 0;
+  }
+  // fin flap + fluke pitch + ridge fade, driven from drawWhale
+  animate(dt, breachP = -1) {
+    this.t += dt; const t = this.t;
+    for (const f of this.fins) f.rotation.z = f.userData.side * (-.22 + Math.sin(t * 2.45 - .7) * .20);
+    for (const f of this.flukes) f.rotation.x = -.26 + Math.sin(t * 2.45 - 2.2) * .30;
+    this.ridge.material.opacity = breachP >= 0 ? .34 * Math.max(0, 1 - breachP * 2.4) : .34;
   }
   setNight(night) {
     this.uW.uNight.value = night ? 1 : 0;
-    this.uW.uBody.value.set(night ? '#5f87ad' : '#bcd6e8');
-    this.uW.uBelly.value.set(night ? '#9fc4dc' : '#ffffff');
+    this.uW.uBody.value.set(night ? '#5d84a8' : '#a8cde8');
+    this.uW.uBelly.value.set(night ? '#a9cade' : '#f4fbff');
+    this.uW.uDeep.value.set(night ? '#214a6e' : '#4a7fab');
     this.uW.uGlow.value.set(night ? '#2ff2cf' : '#35c8ff');
     this.uW.uSun.value.set(night ? '#b9c8ff' : '#fff1dd');
-    this.uW.uGlowK.value = night ? .8 : .62;
+    this.uW.uGlowK.value = night ? .85 : .62;
     this.uW2.uNight.value = night ? 1 : 0;
-    this.uW2.uBody.value.set(night ? '#5f87ad' : '#9dbfd6');
-    this.uW2.uBelly.value.set(night ? '#a8cadd' : '#dfeef8');
+    this.uW2.uBody.value.set(night ? '#527a9e' : '#93bcd9');
+    this.uW2.uBelly.value.set(night ? '#7fa6c4' : '#a9cbe4');
+    this.uW2.uDeep.value.set(night ? '#1c4262' : '#406f99');
     this.uW2.uGlow.value.set(night ? '#2ff2cf' : '#35c8ff');
     this.uW2.uSun.value.set(night ? '#b9c8ff' : '#fff1dd');
   }
@@ -635,7 +682,7 @@ export class Frostline {
       const white = this.dice() < .72;
       this.sparks.add({ x: o.x, y: o.y, z: o.z,
         vx: (this.dice() - .5) * 5.5 * power, vy: (2.2 + this.dice() * 5.2) * power, vz: (this.dice() - .5) * 5.5 * power,
-        t: 0, ttl: .8 + this.dice() * 1.1, s: .06 + this.dice() * .15,
+        t: 0, ttl: .9 + this.dice() * 1.3, s: .09 + this.dice() * .22,
         r: white ? 1.25 : .35, g: white ? 1.32 : 1.05, b: white ? 1.42 : 1.5,
         drag: .55, rise: -4.6, grow: 1.1 });
     }
@@ -655,17 +702,17 @@ export class Frostline {
     const side = W.side;
     if (this.phase === 'wake') {
       // something huge is moving under the snow ahead: back and dorsal fin breaking the surface
-      W.depth = mix(W.depth, -2.5, 1 - exp(-1.6 * dt));
+      W.animate(dt); W.depth = mix(W.depth, -1.9, 1 - exp(-1.6 * dt));
       const s = this.s0 + 30, u = this.lineU(s) + side * 3.1;
       this.placeWhale(s, u, W.depth, s + 16, this.lineU(s + 16) + side * 3.1, W.depth);
       if (this.dice() < dt * 22) this.whaleSpray(s + (this.dice() - .5) * 14, u, 1, .55);
     } else if (this.phase === 'live') {
       // linked: it rises and swims beside you. unlinked: it sinks away under the snow
-      const target = this.link ? -1.35 : -3.6;
+      W.animate(dt); const target = this.link ? -.85 : -3.6;
       W.depth = mix(W.depth, target, 1 - exp(-(this.link ? 2.2 : 1.1) * dt));
-      const s = riderS + 13, u = this.lineU(s) + side * 2.95;
-      this.placeWhale(s, u, W.depth, s + 16, this.lineU(s + 16) + side * 2.95, W.depth);
-      if (this.link && this.dice() < dt * 46) this.whaleSpray(s + (this.dice() - .5) * 16, u - side * 1.2, 2, .8);
+      const s = riderS + 11, u = this.lineU(s) + side * 4.05;
+      this.placeWhale(s, u, W.depth, s + 16, this.lineU(s + 16) + side * 4.05, W.depth, side * .06);
+      if (this.link && this.dice() < dt * 70) this.whaleSpray(s + (this.dice() - .5) * 18, u - side * 1.6, 3, .95);
     } else if (this.phase === 'lift') {
       if (!W.breach) {
         // missed: it stays under and is gone
@@ -677,18 +724,19 @@ export class Frostline {
         // THE BREACH: a smooth arc over the road ahead, following the line's end,
         // belly high enough to ride under, spray bursting at entry, crest and exit
         const p = clamp(this.lift / 2.45, 0, 1), e = p * p * (3 - 2 * p);
-        const s = this.end + 42 + e * 26;
-        const u = side * (11 - 22 * e);
-        const up = -2.4 + sin(Math.PI * clamp(p, 0, 1)) * 11;
-        const s2 = s + 9, u2 = side * (11 - 22 * clamp(e + .3, 0, 1));
-        const up2 = -2.4 + sin(Math.PI * clamp(p + .16, 0, 1)) * 11;
-        this.placeWhale(s, u, up, s2, u2, up2, side * .22 * sin(Math.PI * p));
+        W.animate(dt, p);
+        const s = this.end + 36 + e * 24;
+        const u = side * (10.5 - 21 * e);
+        const up = -2.6 + sin(Math.PI * Math.pow(clamp(p, 0, 1), .92)) * 10.2;
+        const s2 = s + 10, u2 = side * (10.5 - 21 * clamp(e + .32, 0, 1));
+        const up2 = -2.6 + sin(Math.PI * Math.pow(clamp(p + .18, 0, 1), .92)) * 10.2;
+        this.placeWhale(s, u, up, s2, u2, up2, side * .30 * sin(Math.PI * p));
         const marks = [.06, .34, .58, .86];
         while (W.sprayed < marks.length && p >= marks[W.sprayed]) {
-          this.whaleSpray(s, clamp(u, -5.5, 5.5), W.sprayed === 1 || W.sprayed === 2 ? 85 : 55, 1.25);
+          this.whaleSpray(s, clamp(u, -5.5, 5.5), W.sprayed === 1 || W.sprayed === 2 ? 120 : 80, 1.45);
           W.sprayed++;
         }
-        if (p > .04 && p < .96 && this.dice() < dt * 60) this.whaleSpray(s, clamp(u, -5.5, 5.5), 2, 1);
+        if (p > .04 && p < .96 && this.dice() < dt * 90) this.whaleSpray(s, clamp(u, -5.5, 5.5), 3, 1.15);
         if (p >= 1) g.visible = false;
       }
     }

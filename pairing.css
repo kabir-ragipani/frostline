@@ -5,7 +5,7 @@
 @keyframes padIn{from{transform:translateY(-50%) translateX(22px)}} /* no opacity: the panel must never sit invisible if an animation stalls */
 .pad-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #padPair .logo{font-size:28px;display:inline-flex;align-items:center;gap:9px}
-#padPair .logo .mark{width:34px;height:34px;flex:none;filter:drop-shadow(0 4px 12px rgba(143,216,255,.5))}
+#padPair .logo .mark{width:52px;height:auto;flex:none;filter:drop-shadow(0 4px 12px rgba(143,216,255,.5))}
 #padClose{width:36px;height:36px;font-size:15px;border-radius:12px;background:rgba(160,214,255,.08);border:1px solid var(--line);display:grid;place-items:center;color:var(--text-2);transition:background .15s,color .15s}
 #padClose:hover{background:rgba(160,214,255,.18);color:#fff}
 #padPair h2{margin:4px 0 0;font:800 clamp(20px,2.9vh,25px)/1.05 var(--font-display);text-transform:uppercase;letter-spacing:.07em}
@@ -43,7 +43,7 @@
 @media (max-height:560px){
   #padPair{padding:10px 14px 12px}
   #padPair .logo{font-size:24px}
-  #padPair .logo .mark{width:28px;height:28px}
+  #padPair .logo .mark{width:44px}
   #padQrWrap{margin:8px auto;padding:8px}
   #padQr svg{width:min(150px,32vh);height:min(150px,32vh)}
   #padPair h2{font-size:19px}

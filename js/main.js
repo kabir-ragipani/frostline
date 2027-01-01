@@ -8,7 +8,7 @@ import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { autopilot } from './skate-game.js?v=20270101.15';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
-import * as snd from './sound-engine.js?v=20270101.24';
+import * as snd from './sound-engine.js?v=20270101.25';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
 import { quick } from './cloth-dynamics.js?v=20270101.15';
 import { Locker } from './wardrobe-ui.js?v=20270101.15';
@@ -22,9 +22,9 @@ import { Flakes } from './snow-effects.js?v=20270101.15';
 import { Friends, isCode } from './friend-racing.js?v=20270101.15';
 import { Phone } from './mobile-controls.js?v=20270101.23';
 import * as keys from './keyboard-controls.js?v=20270101.15';
-import { initPhoneController } from './phone-controller-host.js?v=20270101.22';
+import { initPhoneController } from './phone-controller-host.js?v=20270101.25';
 import { icon } from './ui-icons.js?v=20270101.15';
-import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.24';
+import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.25';
 const $ = id => document.getElementById(id), kept = {}, store = { get(k) { try { return kept[k] ?? JSON.parse(localStorage.getItem('FROSTLINE-' + k)) ?? null; } catch (e) { return kept[k] ?? null; } }, set(k, v) { kept[k] = v; try { localStorage.setItem('FROSTLINE-' + k, JSON.stringify(v)); } catch (e) { } } };
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lite = coarse, FAR = lite ? 300 : 430;
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', stencil: false }); R.outputColorSpace = THREE.LinearSRGBColorSpace; R.info.autoReset = false;
@@ -49,9 +49,9 @@ let who = WHO.includes(store.get('who')) ? store.get('who') : 'alex'; const crew
 let shop = null, mode = 'load', play = store.get('mode') === 'endless' ? 'endless' : 'race', course = COURSES.find(c => c.id === store.get('course')) || COURSES[0], path, world, game, me, foe, things, specks = new Specks(), skyT, sheetT, busy = false, flash = 0, veil = 0, paused = false, race = null, wild = null;
 const glow = new Glow(), flakes = new Flakes(lite); scene.add(specks.mesh, glow.mesh, flakes.mesh);
 // the Snow Surprise: the Frostline wakes in the snow, and what is made of it on this ride
-const frost = new Frostline(store); scene.add(frost.group); let runCov = 0, runFlow = 0, runBest = null, runHeld = 0;
+const frost = new Frostline(store); scene.add(frost.group); let runCov = 0, runFlow = 0, runBest = null, runHeld = 0, runReached = false;
 // on the opening and closing pictures she stands beside the words, not behind them
-const shift = { x: 0, y: 0 }, frameOffset = (dt = 0) => { const w = innerWidth, h = innerHeight, wide = w > h * 1.1, t = shop || net?.lobby && mode === 'title' ? wide ? [(min(452, w * (h > 520 ? .46 : .54)) + 20) / 2 / w, 0] : [0, (min(h * .56, 620) + 10) / 2 / h] : mode === 'title' ? wide ? [-.25, 0] : [0, .05] : mode === 'crash' && (game.endless || h < 520) ? wide ? [-.2, 0] : [0, .24] : mode === 'done' ? wide ? [-.17, .02] : [0, .20] : [0, 0], k = dt ? 1 - exp(-2.4 * dt) : 1; shift.x += (t[0] - shift.x) * k; shift.y += (t[1] - shift.y) * k; if (abs(shift.x) + abs(shift.y) > .001) C.setViewOffset(w, h, w * shift.x, h * shift.y, w, h); else if (C.view?.enabled) C.clearViewOffset(); };
+const shift = { x: 0, y: 0 }, frameOffset = (dt = 0) => { const w = innerWidth, h = innerHeight, wide = w > h * 1.1, t = shop || net?.lobby && mode === 'title' ? wide ? [(min(452, w * (h > 520 ? .46 : .54)) + 20) / 2 / w, 0] : [0, (min(h * .56, 620) + 10) / 2 / h] : mode === 'title' ? wide ? [-.13, 0] : [0, .05] : mode === 'crash' && (game.endless || h < 520) ? wide ? [-.2, 0] : [0, .24] : mode === 'done' ? wide ? [-.17, .02] : [0, .20] : [0, 0], k = dt ? 1 - exp(-2.4 * dt) : 1; shift.x += (t[0] - shift.x) * k; shift.y += (t[1] - shift.y) * k; if (abs(shift.x) + abs(shift.y) > .001) C.setViewOffset(w, h, w * shift.x, h * shift.y, w, h); else if (C.view?.enabled) C.clearViewOffset(); };
 const tell = (t, f) => { $('loadt').textContent = t; $('bar').style.transform = `scaleX(${f})`; };
 const fail = (t, s) => { $('load').classList.add('fail'); $('loadt').textContent = t; $('loadsub').textContent = s; };
 const rest = () => new Promise(r => setTimeout(r, 16));
@@ -79,7 +79,7 @@ function ready() {
   if (!race || wild?.set) return; if (!wild) { const P = new Endless(course), w = new World(R, P, course, sheetT.texture, mirror, res, lite, landT), g = new Game(P, course), wet = puddles(P); wild = { path: P, world: w, game: g, things: new Things(g, P), wetAt: wet.at, wet }; }
   const { path: P, world: w } = wild, first = !w.chunks.length; P.restart(window.__seed ?? (Math.random() * 2 ** 31 | 0)); w.restart(); w.grow(START, FAR); wild.game.reset(); wild.wet.clear(); if (first) for (const g of [w.group, wild.things.group]) R.compile(g, C, scene); wild.set = true;
 }
-function again(title) { game.fair = !title; game.reset(); if (title) for (const c of game.cars) c.off = true; things.reset(game); me.reset(); foe.reset(); specks.list.length = 0; runCov = runFlow = runHeld = 0; runBest = null; frost.reset({ endless: !!game.endless, finish: game.endless ? 0 : path.finish, enabled: !title && !(net && net.on) }); hintJ = hintS = false; for (const id of ['end', 'crash', 'hold']) $(id).classList.add('off'); paused = false; pop(''); held = null; veil = 0; shown = 0; best = record(course, 'p'); beaten = 0; flash = title ? 1 : .55; if (!title) { game.opening = false; mode = 'ride'; dress('ride'); phone?.begin(); if (!store.get('rode')) $('tip').classList.remove('off'); } }
+function again(title) { game.fair = !title; game.reset(); if (title) for (const c of game.cars) c.off = true; things.reset(game); me.reset(); foe.reset(); specks.list.length = 0; runCov = runFlow = runHeld = 0; runBest = null; runReached = false; frost.reset({ endless: !!game.endless, finish: game.endless ? 0 : path.finish, enabled: !title && !(net && net.on) }); hintJ = hintS = false; for (const id of ['end', 'crash', 'hold']) $(id).classList.add('off'); paused = false; pop(''); held = null; veil = 0; shown = 0; best = record(course, 'p'); beaten = 0; flash = title ? 1 : .55; if (!title) { game.opening = false; mode = 'ride'; dress('ride'); phone?.begin(); if (!store.get('rode')) $('tip').classList.remove('off'); } }
 let preloaded = false;
 function idlePreload() {
   if (preloaded) return; preloaded = true;
@@ -182,7 +182,7 @@ function events() {
   for (const e of game.events) { const [n] = e; if (mode === 'title') { continue; }
     if (n === 'points') { let [, name, p, k, kind] = e; if (game.b.air) { held = { name, p: p + (held?.p || 0), kind }; snd.play('points', k); continue; } if (held && kind === 'trick') { name = held.name; p += held.p; } held = null; if (name === 'Passed rival') name = 'Passed ' + NAMES[other()]; pop(name, '+' + p.toLocaleString() + (k > 1 ? '  ×' + k : ''), kind); snd.play('points', k); } else if (n === 'edge') { if (popT < .4) pop('Watch the edge!', 'Stay inside the course markers.', 'warn'); }
     else if (n === 'gate') { pop('Checkpoint ' + e[1], '+' + num(e[2]), 'trick'); snd.play('finish'); }
-    else if (n === 'crash') { const v = game.crash; me.tumble(v.vel, v.spin, v.s); snd.play('crash'); mode = 'crash'; dress('crash'); const w = WHY[e[1]] || WHY.edge; pop(''); $('cw').textContent = w[0]; $('cy').textContent = (course.snow ? w[1].replace('white line', 'orange line') : w[1]).replace('{t}', keys.name('t')); if (game.endless) tally(ridden(v.s)); else if (net.racing) { net.menu(false); $('cs').textContent = 'Back in the race shortly.'; } else $('cs').textContent = num(game.score) + ' points, ' + Math.round(clamp((v.s - START) / (path.finish - START)) * 100) + '% complete'; $('tip').classList.add('off'); burst(v); crashT = 0; goQ = false; say(w[0] + ' ' + (game.endless ? num(game.score) + ' points.' : $('cy').textContent)); }
+    else if (n === 'crash') { const v = game.crash; me.tumble(v.vel, v.spin, v.s); snd.play('crash'); mode = 'crash'; dress('crash'); const w = WHY[e[1]] || WHY.edge; pop(''); $('cw').textContent = w[0]; $('cy').textContent = (course.snow ? w[1].replace('white line', 'orange line') : w[1]).replace('{t}', keys.name('t')); if (game.endless) tally(ridden(v.s)); else if (net.racing) { net.menu(false); $('cs').textContent = 'Back in the race shortly.'; } else $('cs').textContent = num(game.score) + ' points, ' + Math.round(clamp((v.s - START) / (path.finish - START)) * 100) + '% complete'; $('tip').classList.add('off'); burst(v); crashT = 0; goQ = false; flResult('cre'); say(w[0] + ' ' + (game.endless ? num(game.score) + ' points.' : $('cy').textContent)); }
     else if (n === 'finish' && net.racing) { mode = 'done'; doneT = 0; net.menu(false); dress('done'); snd.play('finish'); say(net.finish() + ' Final time: ' + clock(game.done.t)); }
     else if (n === 'finish') { mode = 'done'; doneT = 0; dress('done'); snd.play('finish'); const d = game.done, b = record(course, 't'), rec = !b || d.t < b.t; if (rec) store.set('best2-' + course.id, { t: d.t, p: Math.round(game.score) }); $('ew').textContent = d.won ? `You beat ${NAMES[other()]}!` : NAMES[other()] + ' wins!'; $('et').textContent = clock(d.t); $('etn').textContent = rec ? 'New best time' : 'Best time: ' + clock(b.t); $('ep').textContent = Math.round(game.score).toLocaleString(); $('epn').textContent = d.bonus ? 'pts +' + d.bonus.toLocaleString() + ' speed bonus' : 'points'; $('en').textContent = game.jumps; $('enn').textContent = game.jumps === 1 ? 'trick landed' : 'tricks landed'; say($('ew').textContent + ' Final time: ' + clock(d.t)); store.set('rode', 1); flResult('end'); }
     else snd.play(n, 1); if (n === 'land') splash(1); if (n === 'pop') { splash(.5); hintJ = true; if ($('pop').className.includes('warn')) pop(''); } }
@@ -200,7 +200,7 @@ function recordLine(d) {
 function lineEvents() {
   for (const e of frost.events) {
     if (e[0] !== 'line') continue; const n = e[1], d = e[2] || {};
-    if (n === 'wake') { pop('SOMETHING WAKES IN THE SNOW', 'Ride the light — wake it', 'frost-wake'); snd.play('lineWake'); }
+    if (n === 'wake') { runReached = true; pop('SOMETHING WAKES IN THE SNOW', 'Ride the light — wake it', 'frost-wake'); snd.play('lineWake'); }
     else if (n === 'link') snd.play('lineLink', 1);
     else if (n === 'relink') snd.play('lineLink', 0);
     else if (n === 'break') snd.play('lineBreak');
@@ -213,7 +213,7 @@ function lineEvents() {
       else if (d.held) { pop(d.breach ? 'THE SNOW WHALE BREACHES!' : 'HELD THE LINE', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); snd.play('lineHeld'); }
       else if (!d.missed && d.breach) { pop('THE SNOW WHALE BREACHES!', '+' + num(d.score) + ' flow', 'frost-held'); flash = max(flash, .2); }
       else if (!d.missed) { pop('THE LINE SLIPPED', 'Catch it again', 'warn'); snd.play('lineBreak'); }
-      if (!d.missed) { if (!runBest || d.cov > runBest.cov) runBest = d; recordLine(d); }
+      if (!runBest || d.cov > runBest.cov) runBest = d; if (!d.missed) recordLine(d);
     }
   }
 }
@@ -241,11 +241,15 @@ function flHud() {
 }
 function flResult(which) {
   const box = $(which + 'Frost'); if (!box) return;
-  const p = flLoad(store), t = flToday(), r = flRank(p.total), cov = runBest ? runBest.cov : 0, sc = runBest ? runBest.score : 0;
-  box.classList.toggle('empty', !runBest);
-  $(which + 'Pct').textContent = Math.round(cov * 100) + '%';
-  $(which + 'Score').textContent = num(sc);
-  $(which + 'Tag').textContent = !runBest ? 'The line was not held' : runBest.perfect ? 'Perfect line · ' + t.name : runBest.held ? 'Held the line · ' + t.name : 'The line slipped away';
+  const p = flLoad(store), t = flToday(), r = flRank(p.total);
+  // real partial coverage even if the crash ended the line mid-hold
+  const liveCov = frost.span ? clamp(frost.covered / frost.span, 0, 1) : 0;
+  const cov = runBest ? runBest.cov : liveCov, sc = runBest ? runBest.score : Math.round(frost.score || 0);
+  const reached = runReached || !!runBest;
+  box.classList.toggle('empty', !reached);
+  $(which + 'Pct').textContent = reached ? Math.round(cov * 100) + '%' : '—';
+  $(which + 'Score').textContent = num(reached ? sc : 0);
+  $(which + 'Tag').textContent = !reached ? 'Line not reached yet' : runBest && runBest.perfect ? 'Perfect line · ' + t.name : runBest && runBest.held ? 'Held the line · ' + t.name : cov > 0 ? 'Partly held · ' + t.name : 'The line slipped away';
   $(which + 'Streak').textContent = p.streak > 0 ? p.streak + '-day streak · ' + r.name : 'Rank · ' + r.name;
 }
 function flCards() {

@@ -7,35 +7,23 @@
   <meta name="theme-color" content="#050D1B">
   <meta name="description" content="FROSTLINE — snow skate racing. Ride the line, find your flow. Winter Jam: the Frostline wakes in the snow.">
   <title>FROSTLINE — Snow Skate Racing</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="apple-touch-icon" href="assets/logo-mark.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20270101.25">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png?v=20270101.25">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20270101.25">
   <link rel="stylesheet" href="fonts.css?v=20270101.22">
-  <link rel="stylesheet" href="game-theme.css?v=20270101.24">
+  <link rel="stylesheet" href="game-theme.css?v=20270101.25">
+  <link rel="preload" as="image" href="assets/cards/snow-run.webp?v=20270101.25">
+  <link rel="preload" as="image" href="assets/cards/night-ride.webp?v=20270101.25">
   <link rel="stylesheet" href="multiplayer-ui.css?v=20270101.22">
   <link rel="stylesheet" href="touch-controls.css?v=20270101.22" media="(pointer: coarse)">
-  <link rel="stylesheet" href="pairing.css?v=20270101.22">
+  <link rel="stylesheet" href="pairing.css?v=20270101.25">
 </head>
 <body class="load">
 
   <!-- FROSTLINE icon set: one inline sprite, one stroke weight, one corner radius. -->
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <defs>
-      <linearGradient id="mk-ice" gradientUnits="userSpaceOnUse" x1="12" y1="14" x2="54" y2="52">
-        <stop offset="0" stop-color="#F8FDFF"/><stop offset="0.45" stop-color="#A5E0FF"/><stop offset="1" stop-color="#8C7BFF"/>
-      </linearGradient>
-      <linearGradient id="mk-sun" gradientUnits="userSpaceOnUse" x1="2" y1="0" x2="62" y2="0">
-        <stop offset="0" stop-color="#FFE7B4"/><stop offset="0.45" stop-color="#FFC163"/><stop offset="1" stop-color="#FF8F33"/>
-      </linearGradient>
     </defs>
-    <symbol id="i-mark" viewBox="0 0 64 64">
-      <g transform="translate(32 32) skewX(-10) translate(-32 -32)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 32L8 32M8 32L3.5 32M52 32L56 32M56 32L60.5 32" stroke="url(#mk-sun)" stroke-width="1.7" opacity="0.9"/>
-        <path d="M42 49.32L22 14.68M37.6 41.7L43.2 41.5M37.6 41.7L34.63 46.45M40 45.86L44.76 45.69M40 45.86L37.48 49.9M26.4 22.3L20.8 22.5M26.4 22.3L29.37 17.55M24 18.14L19.24 18.31M24 18.14L26.52 14.1M22 49.32L42 14.68M26.4 41.7L29.37 46.45M26.4 41.7L20.8 41.5M24 45.86L26.52 49.9M24 45.86L19.24 45.69M37.6 22.3L34.63 17.55M37.6 22.3L43.2 22.5M40 18.14L37.48 14.1M40 18.14L44.76 18.31" stroke="url(#mk-ice)" stroke-width="2.8"/>
-        <path d="M53 32L11 32" stroke="url(#mk-sun)" stroke-width="3.2"/>
-      </g>
-      <polygon points="35.81,34.2 32,36.4 28.19,34.2 28.19,29.8 32,27.6 35.81,29.8" fill="#FFFFFF"/>
-      <circle cx="32" cy="32" r="1.6" fill="#FFAE47"/>
-    </symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a1.1 1.1 0 0 0 1.68.93l11.2-7.2a1.1 1.1 0 0 0 0-1.86L8.68 3.87A1.1 1.1 0 0 0 7 4.8Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4.5h12l-1.6 4.25L17 13H5"/></symbol>
     <symbol id="i-endless" viewBox="0 0 24 24"><path d="M12 12c-1.7-2.5-3.1-4-5.1-4a4 4 0 0 0 0 8c2 0 3.4-1.5 5.1-4Zm0 0c1.7 2.5 3.1 4 5.1 4a4 4 0 0 0 0-8c-2 0-3.4 1.5-5.1 4Z"/></symbol>
@@ -130,18 +118,7 @@
   <main id="title">
     <div class="title-col">
       <header class="brandbar">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64" class="mark">
-            <circle class="mark-halo" cx="32" cy="32" r="31"/>
-            <g transform="translate(32 32) skewX(-10) translate(-32 -32)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path class="mk-trail" d="M12 32L8 32M8 32L3.5 32M52 32L56 32M56 32L60.5 32"/>
-              <path class="mk-ice" d="M42 49.32L22 14.68M37.6 41.7L43.2 41.5M37.6 41.7L34.63 46.45M40 45.86L44.76 45.69M40 45.86L37.48 49.9M26.4 22.3L20.8 22.5M26.4 22.3L29.37 17.55M24 18.14L19.24 18.31M24 18.14L26.52 14.1M22 49.32L42 14.68M26.4 41.7L29.37 46.45M26.4 41.7L20.8 41.5M24 45.86L26.52 49.9M24 45.86L19.24 45.69M37.6 22.3L34.63 17.55M37.6 22.3L43.2 22.5M40 18.14L37.48 14.1M40 18.14L44.76 18.31"/>
-              <path class="mk-line" d="M53 32L11 32"/>
-            </g>
-            <polygon class="mk-hex" points="35.81,34.2 32,36.4 28.19,34.2 28.19,29.8 32,27.6 35.81,29.8"/>
-            <circle class="mk-dot" cx="32" cy="32" r="1.6"/>
-          </svg>
-        </span>
+        <span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="assets/logo.webp?v=20270101.25" alt="" width="512" height="359"></span>
         <div class="brand-txt">
           <h1 class="brand"><span class="brand-word">FROST<span>LINE</span></span></h1>
           <p class="eyebrow" lang="en">Ride the line · Find your flow</p>
@@ -179,7 +156,7 @@
       </section>
 
       <button id="jamCard" class="jam" type="button" aria-haspopup="dialog" aria-label="Today's Frostline — how the Snow Surprise works">
-        <span class="jam-ic" aria-hidden="true"><svg class="ic"><use href="#i-spark"/></svg></span>
+        <span class="jam-ic" aria-hidden="true"><img class="jam-logo" src="assets/logo.webp?v=20270101.25" alt="" width="30" height="30"></span>
         <span class="jam-main">
           <span class="jam-k">Snow Surprise · Today’s line</span>
           <b id="jamName">The Silver Braid</b>
@@ -350,7 +327,7 @@
 
   <!-- Loading / error -->
   <section id="load" aria-label="Loading">
-    <div class="load-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#i-mark"/></svg></div>
+    <div class="load-mark" aria-hidden="true"><img class="load-logo-img" src="assets/logo.webp?v=20270101.25" alt="" width="512" height="359"></div>
     <div class="load-logo wordmark" aria-label="FROSTLINE">FROST<span>LINE</span></div>
     <div class="load-bar"><i id="bar"></i></div>
     <p id="loadt">Warming up</p>
@@ -360,6 +337,6 @@
 
   <p id="say" aria-live="polite"></p>
   <script src="assets/vendor/qrcode.js"></script>
-  <script type="module" src="js/main.js?v=20270101.24"></script>
+  <script type="module" src="js/main.js?v=20270101.25"></script>
 </body>
 </html>

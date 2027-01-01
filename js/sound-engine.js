@@ -3,15 +3,40 @@
 import { clamp, sst } from './graphics-utils.js?v=20270101.15';
 let A = null, out, N = {}, music, on = true, musicVol = 1;
 let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser = null, trackBytes = null;
+let whaleBytes = null, whaleBuf = null, whaleStateName = 'idle';
 // fetch the theme bytes while the home screen idles, so ride start never waits on the network
-export function preloadTrack() { if (trackBytes) return; trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.16', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null); }
+export function preloadTrack() {
+  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.16', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.25', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+}
+// deep whale call MP3 (original synthesized): decoded once after wake, idle-fetched on home
+async function loadWhale() {
+  if (whaleBuf || whaleStateName === 'loading') return whaleBuf;
+  whaleStateName = 'loading';
+  try {
+    preloadTrack();
+    const buf = await whaleBytes; if (!buf) throw new Error('whale fetch failed');
+    whaleBuf = await new Promise((resolve, reject) => { const p = A.decodeAudioData(buf, resolve, reject); if (p && p.then) p.then(resolve, reject); });
+    whaleStateName = 'ready';
+  } catch (e) { whaleStateName = 'fallback'; }
+  return whaleBuf;
+}
+export const whaleState = () => whaleStateName;
+function playWhaleMp3(gain = .5, rate = 1) {
+  if (!A) return false;
+  if (!whaleBuf) { loadWhale(); return false; }
+  const src = A.createBufferSource(); src.buffer = whaleBuf; src.playbackRate.value = rate;
+  const g = A.createGain(); g.gain.value = gain;
+  src.connect(g); g.connect(out); src.start();
+  return true;
+}
 const noise = (a, s = 2) => { const b = a.createBuffer(1, a.sampleRate * s, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
 export function wake() {
   if (A) { A.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { A = new C(); } catch (e) { return; }
   out = A.createGain(); out.gain.value = on ? .8 : 0; const comp = A.createDynamicsCompressor(); out.connect(comp); comp.connect(A.destination); N.buf = noise(A);
   const loop = (type, f, q) => { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = N.buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(0, Math.random() * 2); return { b, g }; };
   N.wind = loop('bandpass', 500, .6); N.roll = loop('lowpass', 210, .8); N.grit = loop('bandpass', 1500, 1.1); N.wet = loop('highpass', 4200, .4); N.slide = loop('bandpass', 2300, 3.2); N.edge = loop('bandpass', 320, 4);
-  music = A.createGain(); music.gain.value = .30; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; music.connect(lp); lp.connect(out); const dl = A.createDelay(1), fb = A.createGain(), wet = A.createGain(); dl.delayTime.value = .417; fb.gain.value = .34; wet.gain.value = .32; music.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out); startTrack();
+  loadWhale(); music = A.createGain(); music.gain.value = .30; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; music.connect(lp); lp.connect(out); const dl = A.createDelay(1), fb = A.createGain(), wet = A.createGain(); dl.delayTime.value = .417; fb.gain.value = .34; wet.gain.value = .32; music.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out); startTrack();
 }
 // The theme is the primary music. It runs straight into `out` (so the mute
 // toggle, pause/visibility suspend and the compressor all apply) and bypasses
@@ -93,6 +118,7 @@ export function whaleRumble(on) {
   }
 }
 function whaleCall() {
+  if (playWhaleMp3(.52, 1)) { puff(300, .5, .05, 2.0, out, A.currentTime, 'lowpass'); return; }
   const t = A.currentTime;
   const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 720; lp.connect(out);
   const voice = (f0, f1, f2, peak, dur, delay, type = 'sine') => {
@@ -117,6 +143,7 @@ function whaleCall() {
 }
 function whaleBreach(perfect) {
   const t = A.currentTime;
+  playWhaleMp3(.42, .92);
   // whoosh: filtered noise sweeping up then down as the body arcs over
   const s = A.createBufferSource(); s.buffer = N.buf; s.loop = true;
   const b = A.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = .9;

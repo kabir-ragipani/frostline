@@ -10,7 +10,7 @@ export function initPhoneController({ onEvent, onStatus, getState, onKeyboard, o
   const local = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
   el.innerHTML = `
     <div class="pad-head">
-      <div class="logo wordmark" aria-label="FROSTLINE"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>FROST<span>LINE</span></div>
+      <div class="logo wordmark" aria-label="FROSTLINE"><img class="mark logo-img" src="assets/logo.webp?v=20270101.25" alt="" width="512" height="359">FROST<span>LINE</span></div>
       <button id="padClose" type="button" aria-label="Close">${icon('close')}</button>
     </div>
     <h2>Scan to connect</h2>
@@ -41,7 +41,7 @@ export function initPhoneController({ onEvent, onStatus, getState, onKeyboard, o
   };
   const statusEl = el.querySelector('#padStatus'), statusText = statusEl.querySelector('span');
   function drawQr() {
-    pad.url = new URL('controller.html', location.href).href + '?v=20270101.22#s=' + pad.code; // versioned so phones never load a cached old controller
+    pad.url = new URL('controller.html', location.href).href + '?v=20270101.25#s=' + pad.code; // versioned so phones never load a cached old controller
     const box = el.querySelector('#padQr');
     try { const qr = window.qrcode(0, 'M'); qr.addData(pad.url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 8 }); }
     catch { box.textContent = pad.url; }

@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--snow);outline-offset:3px;border-rad
 
 /* brand lockup */
 .lockup{display:inline-flex;align-items:center;gap:8px}
-.lockup .mark{width:1.5em;height:1.5em;flex:none;filter:drop-shadow(0 3px 10px rgba(143,216,255,.45))}
+.lockup .mark{width:2.2em;height:auto;flex:none;filter:drop-shadow(0 3px 10px rgba(143,216,255,.45))}
 .wordmark{font-family:var(--font-display);font-weight:900;letter-spacing:.04em;color:#F4FAFF;text-shadow:0 4px 16px rgba(0,10,24,.7)}
 .wordmark span{color:transparent;background:linear-gradient(100deg,#E6F6FF,#8FD8FF 48%,#8C7BFF);-webkit-background-clip:text;background-clip:text}
 
