@@ -8,10 +8,10 @@ let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser
 let whaleBytes = null, whaleBuf = null, whaleStateName = 'idle';
 // fetch the theme bytes while the home screen idles, so ride start never waits on the network
 export function preloadTrack() {
-  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.29', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
-  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.29', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.30', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.30', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
 }
-// deep whale call MP3 (original synthesized): decoded once after wake, idle-fetched on home
+// Kabir-uploaded whale song MP3: decoded once after wake, idle-fetched on home; synth only on decode failure
 async function loadWhale() {
   if (whaleBuf || whaleStateName === 'loading') return whaleBuf;
   whaleStateName = 'loading';
@@ -130,7 +130,7 @@ export function whaleRumble(on) {
   }
 }
 function whaleCall() {
-  duckTheme(4.5);
+  duckTheme(3.8);
   if (playWhaleMp3(.85, 1)) { puff(300, .5, .05, 2.0, out, A.currentTime, 'lowpass'); return; }
   const t = A.currentTime;
   const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 720; lp.connect(out);
@@ -156,7 +156,7 @@ function whaleCall() {
 }
 function whaleBreach(perfect) {
   const t = A.currentTime;
-  duckTheme(5);
+  duckTheme(4.2);
   playWhaleMp3(.72, .92);
   // whoosh: filtered noise sweeping up then down as the body arcs over
   const s = A.createBufferSource(); s.buffer = N.buf; s.loop = true;
