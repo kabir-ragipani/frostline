@@ -15,7 +15,7 @@ const MOST = 2.3e6;                        // dots in one picture, however big t
 export class Phone {
   // o: store, key (what is held down), jump(), size() (draw at another size), mode(), pop(), paused()
   constructor(o) {
-    this.o = o; this.at = 0; this.zero = 0; this.steer = 0; this.hold = false; this.seen = 0; this.asked = false; this.ways = o.store.get('steer') === 'arrows' ? 'arrows' : 'tilt'; this.arrow = 0; this.fingers = new Map();
+    this.o = o; this.at = null; this.zero = null; this.samples = []; this.calSince = 0; this.angle = null; this.steer = 0; this.hold = false; this.seen = 0; this.asked = false; this.ways = o.store.get('steer') === 'arrows' ? 'arrows' : 'tilt'; this.arrow = 0; this.fingers = new Map();
     const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent), was = o.store.get('fine'); this.level = Number.isInteger(was) ? clamp(was, 0, LEVELS.length - 1) : apple ? 1 : 2; this.fresh();
     this.build(); this.listen(); this.show();
   }
@@ -28,7 +28,7 @@ export class Phone {
     const how = this.how = make('section', 'off', '<div><h2>How to ride</h2><ul><li class="tilt"><i></i><b>Tilt</b><span>Turn to steer</span></li><li class="push"><i></i><b>Hold right</b><span>Speed up</span></li><li class="up"><i></i><b>Swipe up</b><span>Jump</span></li><li class="slide"><i></i><b>Hold left</b><span>Slide</span></li></ul><button class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg><span>Let’s ride</span></button></div>'); how.id = 'how'; how.setAttribute('aria-label', 'How to ride'); document.body.append(how);
     this.knobs = [document.querySelector('#title .row'), document.querySelector('#hold .row')].filter(Boolean).map(row => { const b = make('button', 'plain steerb'); b.type = 'button'; b.onclick = () => { this.turn(this.ways === 'tilt' ? 'arrows' : 'tilt'); if (this.ways === 'tilt') this.ask(true); }; row.append(b); return b; });
   }
-  turn(w) { this.ways = w; this.o.store.set('steer', w); this.arrow = 0; this.show(); }
+  turn(w) { this.ways = w; this.o.store.set('steer', w); this.arrow = 0; if (w === 'tilt') this.level0(); this.show(); }
   // arrows are there when they are wanted, and when the phone does not say how it is held
   get arrows() { return this.ways === 'arrows' || this.dumb; }
   show() { document.body.dataset.steer = this.arrows ? 'arrows' : 'tilt'; for (const b of this.knobs) { b.textContent = this.ways === 'arrows' ? 'Arrows' : 'Tilt'; b.setAttribute('aria-label', `Steering: ${this.ways === 'arrows' ? 'arrows' : 'tilt'}. Switch.`); } }
@@ -51,7 +51,7 @@ export class Phone {
     addEventListener('deviceorientation', e => { if (e.beta === null || e.gamma === null || e.beta === undefined) return; const b = e.beta * D2R, g = e.gamma * D2R; this.held(-cos(b) * sin(g), sin(b)); });
     // phones without a gyroscope only know which way is down
     addEventListener('devicemotion', e => { const a = e.accelerationIncludingGravity; if (this.gyro || !a || a.x === null || !/Android/.test(navigator.userAgent)) return; const l = Math.hypot(a.x, a.y, a.z) || 1; this.held(a.x / l, a.y / l, true); });
-    const re = () => { this.zero = null; }; addEventListener('orientationchange', re); screen.orientation?.addEventListener?.('change', re);
+    const re = () => this.level0(); addEventListener('orientationchange', re); screen.orientation?.addEventListener?.('change', re);
     const z = this.zone, down = (e, side) => { if (e.pointerType === 'mouse' && e.button) return; e.preventDefault(); this.fingers.set(e.pointerId, { side, y: e.clientY, up: false, been: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] }); this.press(); };
     const move = e => {
       const f = this.fingers.get(e.pointerId); if (!f) return; for (const q of e.getCoalescedEvents?.() || []) this.swipe(f, q); this.swipe(f, e);
@@ -65,11 +65,19 @@ export class Phone {
   }
   // x, y: how much of 'up' lies along the short and the long side of the phone
   held(x, y, plain) {
-    if (!plain) this.gyro = true; const a = (screen.orientation?.angle ?? window.orientation ?? 0) * D2R, side = x * cos(a) - y * sin(a), deg = -Math.asin(clamp(side, -1, 1)) / D2R, now = performance.now(), dt = min(.1, (now - this.seen) / 1000); this.seen = now;
-    this.at += (deg - this.at) * (1 - exp(-(plain ? 14 : 34) * dt)); if (this.zero === null) { this.at = deg; this.level0(); } if (this.dumb && this.ways === 'tilt') { this.dumb = false; this.show(); }
+    if (!plain) this.gyro = true; const turn = screen.orientation?.angle ?? window.orientation ?? 0, a = turn * D2R, side = x * cos(a) - y * sin(a), deg = -Math.asin(clamp(side, -1, 1)) / D2R, now = performance.now(), dt = min(.1, (now - this.seen) / 1000); this.seen = now;
+    if (this.angle !== null && turn !== this.angle) this.level0(); this.angle = turn;
+    this.at = this.at === null ? deg : this.at + (deg - this.at) * (1 - exp(-(plain ? 14 : 34) * dt));
+    if (this.zero === null) {
+      if (!this.calSince) this.calSince = now;
+      const s = this.samples; s.push({ deg, t: now }); while (s.length && s[0].t < now - 600) s.shift();
+      const still = s.length >= 5 && now - s[0].t >= 280 && max(...s.map(p => p.deg)) - min(...s.map(p => p.deg)) <= 2.5;
+      if (still || (now - this.calSince > 1600 && s.length >= 5)) { const sorted = s.map(p => p.deg).sort((p, q) => p - q); this.zero = sorted[sorted.length >> 1]; this.at = this.zero; this.samples = []; this.calSince = 0; }
+    }
+    if (this.dumb && this.ways === 'tilt') { this.dumb = false; this.show(); }
   }
-  // however it is held as the ride begins: that is straight on
-  level0() { this.zero = abs(this.at) < 28 ? this.at : 0; }
+  // straight on is learned from a short run of steady readings, never from one stale reading taken while the phone is still turning
+  level0() { this.zero = null; this.samples = []; this.calSince = 0; this.steer = 0; }
   // ---------- thumbs
   swipe(f, e) {
     // where the thumb has been in the last moment. it rests without a word, so a place counts until the next one is told: a flick may be told in a single step
@@ -87,7 +95,7 @@ export class Phone {
   // before each picture
   step(dt) {
     if (this.ways === 'tilt' && !this.dumb && this.asked && this.o.mode() === 'ride' && performance.now() - max(this.seen, this.since || 0) > 1400) { this.dumb = true; this.show(); this.o.pop('Use the arrows', 'Your phone’s motion sensor is unavailable.', 'near'); }
-    let want = this.arrow; if (!this.arrows) { const d = this.at - (this.zero || 0), x = clamp((abs(d) - DEAD) / (FULL - DEAD)); want = sign(d) * Math.pow(x, 1.15); } this.steer = this.arrows ? this.steer + (want - this.steer) * (1 - exp(-22 * dt)) : want; if (abs(this.steer) < .004) this.steer = 0; return this.steer;
+    let want = this.arrow; if (!this.arrows) { if (this.zero === null || this.at === null) want = 0; else { const d = this.at - this.zero, x = clamp((abs(d) - DEAD) / (FULL - DEAD)); want = sign(d) * Math.pow(x, 1.15); } } this.steer = this.arrows ? this.steer + (want - this.steer) * (1 - exp(-22 * dt)) : want; if (abs(this.steer) < .004) this.steer = 0; return this.steer;
   }
   // ---------- the picture: as fine as it can be while it still runs smoothly
   get q() { return LEVELS[this.level]; }
