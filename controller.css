@@ -198,3 +198,14 @@ button:focus-visible{outline:2px solid var(--snow);outline-offset:3px;border-rad
   .topBtns{gap:6px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}
+
+/* phone portrait controller: rotate card + panel fit small screens */
+@media (orientation:portrait) and (max-width:700px){
+  #rotate{padding:20px 16px calc(20px + var(--safeB))}
+  #rotate b{font-size:clamp(24px,7vw,30px);text-wrap:balance}
+  .panelCard{width:100%;max-height:calc(100dvh - 24px);padding:14px}
+  .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .actions button{min-height:56px}
+  #panelClose{width:44px;height:44px}
+  .tools button,.danger{min-height:48px}
+}

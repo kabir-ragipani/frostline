@@ -49,3 +49,19 @@
   #padPair h2{font-size:19px}
   .pad-done{border-radius:16px}
 }
+
+/* phone portrait: pairing sheet centred, QR + Play on laptop always reachable */
+@media (orientation:portrait) and (max-width:700px){
+  #padPair{left:10px;right:10px;top:50%;transform:translateY(-50%);width:auto;max-height:calc(100dvh - 20px);padding:14px 14px 16px;border-radius:24px}
+  #padClose{width:44px;height:44px}
+  #padQr svg{width:min(210px,58vw);height:min(210px,58vw)}
+  #padPair .btns{flex-wrap:wrap}
+  #padPair .btns .main{flex:1 1 160px;min-height:52px}
+  #padPair #padNewQr{min-height:52px}
+  #padPill{top:max(10px,env(safe-area-inset-top,0px));max-width:calc(100vw - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:950px){
+  #padPair{width:min(330px,52vw);max-height:calc(100dvh - 16px);padding:10px 14px 12px}
+  #padQr svg{width:min(132px,30dvh);height:min(132px,30dvh)}
+  #padPair .btns .main{min-height:46px}
+}

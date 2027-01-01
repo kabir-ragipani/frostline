@@ -15,23 +15,24 @@ const MOST = 2.3e6;                        // dots in one picture, however big t
 export class Phone {
   // o: store, key (what is held down), jump(), size() (draw at another size), mode(), pop(), paused()
   constructor(o) {
-    this.o = o; this.at = null; this.zero = null; this.samples = []; this.calSince = 0; this.angle = null; this.steer = 0; this.hold = false; this.seen = 0; this.asked = false; this.ways = o.store.get('steer') === 'arrows' ? 'arrows' : 'tilt'; this.arrow = 0; this.fingers = new Map();
+    this.o = o; this.at = null; this.zero = null; this.samples = []; this.calSince = 0; this.angle = null; this.steer = 0; this.hold = false; this.seen = 0; this.asked = false; this.ways = 'tilt'; this.arrow = 0;   // Kabir: phone steering is tilt only, no arrow buttons
+    this.fingers = new Map();
     const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent), was = o.store.get('fine'); this.level = Number.isInteger(was) ? clamp(was, 0, LEVELS.length - 1) : apple ? 1 : 2; this.fresh();
     this.build(); this.listen(); this.show();
   }
   // ---------- the screen
   build() {
     const zone = this.zone = make('div', ''), box = this.box = make('div', ''); zone.id = 'touch'; box.id = 'thumbs';
-    box.innerHTML = '<div class="l"><div id="arrows"><button data-a="-1" type="button" aria-label="Steer left"><svg class="ic" aria-hidden="true"><use href="#i-chevL"></use></svg></button><button data-a="1" type="button" aria-label="Steer right"><svg class="ic" aria-hidden="true"><use href="#i-chevR"></use></svg></button></div><button id="Gamox" type="button" aria-label="Slide, hold"><svg class="ic" aria-hidden="true"><use href="#i-slide"></use></svg><span>Slide</span></button></div><div id="gas" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-tuck"></use></svg><b>Speed</b><span>Hold</span><i></i></div>';
+    box.innerHTML = '<div class="l"><button id="Gamox" type="button" aria-label="Slide, hold"><svg class="ic" aria-hidden="true"><use href="#i-slide"></use></svg><span>Slide</span></button></div><div id="gas" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-tuck"></use></svg><b>Speed</b><span>Hold</span><i></i></div>';
     $('c').after(zone); document.body.append(box); this.Gamox = $('Gamox'); this.gas = $('gas');
     // how it is ridden: shown once, before the first ride
     const how = this.how = make('section', 'off', '<div><h2>How to ride</h2><ul><li class="tilt"><i></i><b>Tilt</b><span>Turn to steer</span></li><li class="push"><i></i><b>Hold right</b><span>Speed up</span></li><li class="up"><i></i><b>Swipe up</b><span>Jump</span></li><li class="slide"><i></i><b>Hold left</b><span>Slide</span></li></ul><button class="main" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg><span>Let’s ride</span></button></div>'); how.id = 'how'; how.setAttribute('aria-label', 'How to ride'); document.body.append(how);
-    this.knobs = [document.querySelector('#title .row'), document.querySelector('#hold .row')].filter(Boolean).map(row => { const b = make('button', 'plain steerb'); b.type = 'button'; b.onclick = () => { this.turn(this.ways === 'tilt' ? 'arrows' : 'tilt'); if (this.ways === 'tilt') this.ask(true); }; row.append(b); return b; });
+    this.knobs = [document.querySelector('#title .row'), document.querySelector('#hold .row')].filter(Boolean).map(row => { const b = make('button', 'plain steerb'); b.type = 'button'; b.onclick = () => { this.ask(true); this.level0(); this.o.pop('Hold phone straight', 'Tilt left or right to steer.', 'near'); }; row.append(b); return b; });
   }
-  turn(w) { this.ways = w; this.o.store.set('steer', w); this.arrow = 0; if (w === 'tilt') this.level0(); this.show(); }
+  turn() { this.ways = 'tilt'; this.arrow = 0; this.level0(); this.show(); }
   // arrows are there when they are wanted, and when the phone does not say how it is held
-  get arrows() { return this.ways === 'arrows' || this.dumb; }
-  show() { document.body.dataset.steer = this.arrows ? 'arrows' : 'tilt'; for (const b of this.knobs) { b.textContent = this.ways === 'arrows' ? 'Arrows' : 'Tilt'; b.setAttribute('aria-label', `Steering: ${this.ways === 'arrows' ? 'arrows' : 'tilt'}. Switch.`); } }
+  get arrows() { return false; }   // tilt only: never show arrow steering
+  show() { document.body.dataset.steer = this.arrows ? 'arrows' : 'tilt'; for (const b of this.knobs) { b.textContent = 'Tilt'; b.setAttribute('aria-label', 'Steering: tilt. Tap to recalibrate.'); } }
   // before the first ride: how it is done, and then the question whether the phone may tell how it is held. true: go on at once
   first(go, must) {
     if (this.asked) return true; const next = () => { this.how.classList.add('off'); this.ask().then(go); }; if (this.o.store.get('how') && !must) { next(); return false; }
@@ -41,7 +42,7 @@ export class Phone {
   meet() { this.first(() => { }, !!window.DeviceOrientationEvent?.requestPermission); }
   // Safari only tells after a question that has to follow a tap
   async ask(again) {
-    if (this.asked && !again) return; this.asked = true; if (this.ways === 'arrows') return; const D = window.DeviceOrientationEvent; let ok = !!D; try { if (D?.requestPermission) ok = await D.requestPermission() === 'granted'; } catch (e) { ok = false; }
+    if (this.asked && !again) return; this.asked = true; const D = window.DeviceOrientationEvent; let ok = !!D; try { if (D?.requestPermission) ok = await D.requestPermission() === 'granted'; } catch (e) { ok = false; }
     if (!ok) { this.dumb = true; this.show(); } else { this.dumb = false; this.show(); this.since = performance.now(); } this.wide();
   }
   // Android: the whole screen, and it does not turn round while it is tilted
@@ -58,7 +59,6 @@ export class Phone {
     }, up = e => { const f = this.fingers.get(e.pointerId); if (!f) return; if (e.type === 'pointerup') this.swipe(f, e); this.fingers.delete(e.pointerId); this.press(); };
     z.addEventListener('pointerdown', e => down(e, e.clientX > innerWidth / 2 ? 'r' : 'l')); this.Gamox.addEventListener('pointerdown', e => down(e, 'l'));
     for (const t of [z, this.Gamox]) t.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, up);
-    for (const b of this.box.querySelectorAll('[data-a]')) { const set = v => { this.arrow = v; for (const q of this.box.querySelectorAll('[data-a]')) q.classList.toggle('on', +q.dataset.a === v); }; b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.held = true; set(+b.dataset.a); }); b.addEventListener('pointermove', e => { if (!b.held) return; const r = $('arrows').getBoundingClientRect(); set(e.clientX < r.left + r.width / 2 ? -1 : 1); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.held = false; set(0); }); }
     // the page itself never moves, and two fingers never make it bigger
     document.addEventListener('touchmove', e => { if (document.body.classList.contains('ride')) e.preventDefault(); }, { passive: false }); for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
     addEventListener('blur', () => this.loose()); document.addEventListener('visibilitychange', () => this.loose());
@@ -88,14 +88,14 @@ export class Phone {
   press() {
     const { key } = this.o; let l = false, r = false, h = false; for (const f of this.fingers.values()) { if (f.side === 'l') l = true; if (f.side === 'r') r = true; if (f.up) h = true; } key.s = l; key.t = r; this.hold = h; this.Gamox.classList.toggle('on', l); this.gas.classList.toggle('on', r); this.gas.classList.toggle('up', h);
   }
-  loose() { this.fingers.clear(); this.arrow = 0; for (const b of this.box.querySelectorAll('[data-a]')) { b.held = false; b.classList.remove('on'); } this.press(); }
+  loose() { this.fingers.clear(); this.arrow = 0; this.press(); }
   // a ride begins, or goes on after a pause
   begin() { if (this.good >= 10 && this.level > (this.top || 0) && !this.calm) { this.good = 0; this.set(max(0, this.level - (this.level > 2 && !this.top ? 2 : 1))); }   // steady so far: a finer picture for this ride
-    this.loose(); this.level0(); this.since = performance.now(); this.steer = 0; }
+    this.loose(); this.level0(); this.since = performance.now(); this.steer = 0; this.dumb = false; if (this.o.mode() === 'ride') this.o.pop('Hold phone straight', 'Tilt left or right to steer.', 'near'); }
   // before each picture
   step(dt) {
-    if (this.ways === 'tilt' && !this.dumb && this.asked && this.o.mode() === 'ride' && performance.now() - max(this.seen, this.since || 0) > 1400) { this.dumb = true; this.show(); this.o.pop('Use the arrows', 'Your phone’s motion sensor is unavailable.', 'near'); }
-    let want = this.arrow; if (!this.arrows) { if (this.zero === null || this.at === null) want = 0; else { const d = this.at - this.zero, x = clamp((abs(d) - DEAD) / (FULL - DEAD)); want = sign(d) * Math.pow(x, 1.15); } } this.steer = this.arrows ? this.steer + (want - this.steer) * (1 - exp(-22 * dt)) : want; if (abs(this.steer) < .004) this.steer = 0; return this.steer;
+    if (!this.dumb && this.asked && this.o.mode() === 'ride' && performance.now() - max(this.seen, this.since || 0) > 1800) { this.dumb = true; this.o.pop('Tilt unavailable', 'Allow motion access, then tap Tilt on the home screen.', 'warn'); }
+    let want = 0; { if (this.zero === null || this.at === null) want = 0; else { const d = this.at - this.zero, x = clamp((abs(d) - DEAD) / (FULL - DEAD)); want = sign(d) * Math.pow(x, 1.15); } } this.steer = want; if (abs(this.steer) < .004) this.steer = 0; return this.steer;
   }
   // ---------- the picture: as fine as it can be while it still runs smoothly
   get q() { return LEVELS[this.level]; }

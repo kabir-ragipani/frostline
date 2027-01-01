@@ -8,7 +8,7 @@ import { Path, Endless, World, Game, Things, bakeSky, bakePlants, prepare, stage
 import { Rider, people } from './skater-model.js?v=20270101.15';
 import { autopilot } from './skate-game.js?v=20270101.15';
 import { Specks, vehicles } from './road-effects.js?v=20270101.15';
-import * as snd from './sound-engine.js?v=20270101.31';
+import * as snd from './sound-engine.js?v=20270101.32';
 import { NAMES, WHO, LOOKS, sane, dice } from './wardrobe-data.js?v=20270101.15';
 import { quick } from './cloth-dynamics.js?v=20270101.15';
 import { Locker } from './wardrobe-ui.js?v=20270101.15';
@@ -20,11 +20,11 @@ import { Glow } from './skateboard-wheels.js?v=20270101.15';
 import { lamps } from './night-lighting.js?v=20270101.15';
 import { Flakes } from './snow-effects.js?v=20270101.15';
 import { Friends, isCode } from './friend-racing.js?v=20270101.15';
-import { Phone } from './mobile-controls.js?v=20270101.23';
+import { Phone } from './mobile-controls.js?v=20270101.32';
 import * as keys from './keyboard-controls.js?v=20270101.15';
-import { initPhoneController } from './phone-controller-host.js?v=20270101.31';
+import { initPhoneController } from './phone-controller-host.js?v=20270101.32';
 import { icon } from './ui-icons.js?v=20270101.15';
-import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.31';
+import { Frostline, today as flToday, loadProfile as flLoad, record as flRecord, rankOf as flRank } from './frostline-event.js?v=20270101.32';
 const $ = id => document.getElementById(id), kept = {}, store = { get(k) { try { return kept[k] ?? JSON.parse(localStorage.getItem('FROSTLINE-' + k)) ?? null; } catch (e) { return kept[k] ?? null; } }, set(k, v) { kept[k] = v; try { localStorage.setItem('FROSTLINE-' + k, JSON.stringify(v)); } catch (e) { } } };
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lite = coarse, FAR = lite ? 300 : 430;
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', stencil: false }); R.outputColorSpace = THREE.LinearSRGBColorSpace; R.info.autoReset = false;
@@ -51,7 +51,7 @@ const glow = new Glow(), flakes = new Flakes(lite); scene.add(specks.mesh, glow.
 // the Snow Surprise: the Frostline wakes in the snow, and what is made of it on this ride
 const frost = new Frostline(store); scene.add(frost.group); let runCov = 0, runFlow = 0, runBest = null, runHeld = 0, runReached = false;
 // on the opening and closing pictures she stands beside the words, not behind them
-const shift = { x: 0, y: 0 }, frameOffset = (dt = 0) => { const w = innerWidth, h = innerHeight, wide = w > h * 1.1, t = shop || net?.lobby && mode === 'title' ? wide ? [(min(452, w * (h > 520 ? .46 : .54)) + 20) / 2 / w, 0] : [0, (min(h * .56, 620) + 10) / 2 / h] : mode === 'title' ? wide ? [-.13, 0] : [0, .05] : mode === 'crash' && (game.endless || h < 520) ? wide ? [-.2, 0] : [0, .24] : mode === 'done' ? wide ? [-.17, .02] : [0, .20] : [0, 0], k = dt ? 1 - exp(-2.4 * dt) : 1; shift.x += (t[0] - shift.x) * k; shift.y += (t[1] - shift.y) * k; if (abs(shift.x) + abs(shift.y) > .001) C.setViewOffset(w, h, w * shift.x, h * shift.y, w, h); else if (C.view?.enabled) C.clearViewOffset(); };
+const shift = { x: 0, y: 0 }, frameOffset = (dt = 0) => { const w = innerWidth, h = innerHeight, wide = w > h * 1.1, t = shop || net?.lobby && mode === 'title' ? wide ? [(min(452, w * (h > 520 ? .46 : .54)) + 20) / 2 / w, 0] : [0, (min(h * .56, 620) + 10) / 2 / h] : mode === 'title' ? wide ? [-.13, 0] : [0, .16] : mode === 'crash' && (game.endless || h < 520) ? wide ? [-.2, 0] : [0, .24] : mode === 'done' ? wide ? [-.17, .02] : [0, .20] : [0, 0], k = dt ? 1 - exp(-2.4 * dt) : 1; shift.x += (t[0] - shift.x) * k; shift.y += (t[1] - shift.y) * k; if (abs(shift.x) + abs(shift.y) > .001) C.setViewOffset(w, h, w * shift.x, h * shift.y, w, h); else if (C.view?.enabled) C.clearViewOffset(); };
 const tell = (t, f) => { $('loadt').textContent = t; $('bar').style.transform = `scaleX(${f})`; };
 const fail = (t, s) => { $('load').classList.add('fail'); $('loadt').textContent = t; $('loadsub').textContent = s; };
 const rest = () => new Promise(r => setTimeout(r, 16));
