@@ -567,7 +567,7 @@ export class Frostline {
     else if (held) { bonus = 1200; this.boostT = 2.2; }
     if (bonus && mode === 'ride') { this.score += bonus; if (this.game) this.game.score += bonus; }
     this.phase = 'lift'; this.lift = 0; this.link = false; this.curtain.visible = true;
-    this.whale.breach = mode === 'ride' && cov >= 0.32; this.whale.sprayed = 0;
+    this.whale.breach = mode === 'ride' && cov >= 0.32; this.whale.sprayed = 0; this.whale.breachFrom = null;
     this.events.push(['line', 'whaleRumble', { on: 0 }]);
     if (this.whale.breach) this.events.push(['line', 'whaleBreach', { perfect, held, cov }]);
     this.events.push(['line', 'done', { cov, score: Math.round(this.score), bonus, perfect, held, missed: mode === 'crash', breach: this.whale.breach }]);
@@ -655,7 +655,7 @@ export class Frostline {
         }
       }
     }
-    this.drawWhale(dt, s);
+    this.drawWhale(dt, s, b ? b.v : 0);
     this.sparks.step(dt);
 
     // ---- what the screen reads
@@ -695,7 +695,7 @@ export class Frostline {
     g.lookAt(o.x, o.y, o.z);
     if (roll) g.rotateZ(roll);
   }
-  drawWhale(dt, riderS) {
+  drawWhale(dt, riderS, riderV = 0) {
     const W = this.whale, g = W.group;
     if (this.phase === 'off') { g.visible = false; return; }
     g.visible = true;
@@ -721,13 +721,22 @@ export class Frostline {
         this.placeWhale(s, u, W.depth, s + 16, u, W.depth);
         if (W.depth < -3.9) g.visible = false;
       } else {
-        // THE BREACH: a smooth arc over the road ahead, following the line's end,
-        // belly high enough to ride under, spray bursting at entry, crest and exit
+        // THE BREACH: speed-proof arc anchored to the rider, not a fixed point on
+        // the road. Lead shrinks as the arc plays, so at any speed (slow, normal,
+        // boost, controller) the crest crosses over the road ahead in camera view
+        // and the rider passes under near the exit. Fixed-space anchoring let fast
+        // riders pass the whale before it crested.
         const p = clamp(this.lift / 2.45, 0, 1), e = p * p * (3 - 2 * p);
         W.animate(dt, p);
-        const s = this.end + 36 + e * 24;
-        const u = side * (10.5 - 21 * e);
-        const up = -2.6 + sin(Math.PI * Math.pow(clamp(p, 0, 1), .92)) * 10.2;
+        const v = clamp(riderV || 0, 0, 45);
+        const lead0 = clamp(18 + v * .8, 30, 54), lead1 = clamp(6 + v * .22, 9, 15);
+        let s = riderS + lead0 + (lead1 - lead0) * e;
+        let u = side * (10.5 - 21 * e);
+        let up = -2.6 + sin(Math.PI * Math.pow(clamp(p, 0, 1), .92)) * 10.2;
+        // blend out of the linked-swim position so there is no teleport at lift
+        if (!W.breachFrom) W.breachFrom = { ds: 11, u: this.lineU(riderS + 11) + side * 4.05, up: W.depth };
+        const bk = sst(0, .16, p);
+        if (bk < 1) { s = mix(riderS + W.breachFrom.ds, s, bk); u = mix(W.breachFrom.u, u, bk); up = mix(W.breachFrom.up, up, bk); }
         const s2 = s + 10, u2 = side * (10.5 - 21 * clamp(e + .32, 0, 1));
         const up2 = -2.6 + sin(Math.PI * Math.pow(clamp(p + .18, 0, 1), .92)) * 10.2;
         this.placeWhale(s, u, up, s2, u2, up2, side * .30 * sin(Math.PI * p));
