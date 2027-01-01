@@ -498,7 +498,7 @@ export class Frostline {
   wake(game) {
     this.s0 = this.nextS; this.len = 132 + (this.dice() * 30 | 0); this.s1 = this.s0 + this.len;
     this.span = this.len - 52; this.end = this.s1 - 52;
-    this.reveal = 0; this.lift = 0; this.link = false; this.lost = 0; this.covered = 0; this.score = 0; this.cov = 0; this.open = 0; this.glowT = 0;
+    this.reveal = 0; this.lift = 0; this.link = false; this.lost = 0; this.covered = 0; this.score = 0; this.cov = 0; this.open = 0; this.glowT = 0; this.linkT = 0;
     this.phase = 'wake'; this.ribK = undefined; this.curPhase = ''; this.group.visible = true; this.ribbon.visible = true; this.curtain.visible = true;
     this.wakeT = 0; this.ringT = 0; this.pillar.visible = true; this.ring.visible = true;
     this.clear(game);
@@ -519,7 +519,9 @@ export class Frostline {
     if (this.boostT > 0) { this.boostT = max(0, this.boostT - dt); if (mode === 'ride') inp.boost = (inp.boost || 0) + 3.1; }
 
     if (mode === 'ride') {
-      if (this.phase === 'off' && s > this.nextS - 86) this.wake(game);
+      // wake by time, not fixed metres: the second line sits mid-map where speed is
+      // far higher, so a fixed 86 m gave half the warning of the first whale
+      if (this.phase === 'off' && s > this.nextS - max(86, min(175, (b.v || 0) * 4.6))) this.wake(game);
       if (this.phase === 'wake') {
         this.reveal = min(1, this.reveal + dt / 1.3);
         const k = clamp(1 - (this.s0 - s) / 90, 0, 1); this.open = max(this.open, k);
@@ -530,8 +532,12 @@ export class Frostline {
         }
       }
       if (this.phase === 'live') {
-        const u = this.lineU(s), du = b.u - u, on = abs(du) < HALF && !game.crash && !game.done;
+        // hold tolerance grows a little with speed: same line, same look, but the
+        // mid-map line at boost speed is not twice as hard to stay on as the first
+        const u = this.lineU(s), du = b.u - u, half = HALF + clamp(((b.v || 0) - 18) * 0.014, 0, 0.24);
+        const on = abs(du) < half && !game.crash && !game.done;
         if (on) {
+          this.linkT = (this.linkT || 0) + dt;
           if (!this.link) { this.link = true; this.events.push(['line', this.open ? 'relink' : 'link', { u }]); this.events.push(['line', 'whaleRumble', { on: 1 }]); this.open = 1; }
           this.lost = 0; this.glowT = min(1, this.glowT + dt * 4.5);
           const ds = b.v * dt; this.covered += ds;
@@ -553,6 +559,12 @@ export class Frostline {
       }
     }
     if (mode === 'crash' && this.phase === 'live') { this.hold('crash'); }
+    // a crash during the lift must not freeze the machine in 'lift' forever and
+    // swallow the next line: keep the timer running so after() always re-arms
+    if (mode === 'crash' && this.phase === 'lift') { this.lift += dt; if (this.lift > 2.5) this.after(); }
+    // safety: however the rider got past a line (respawn, teleport), never stay
+    // stuck in wake/live behind them — close it out so the next whale can arm
+    if (mode === 'ride' && (this.phase === 'wake' || this.phase === 'live') && s > this.s1 + 90) { this.hold(mode); }
 
     this.draw(dt, o);
   }
@@ -567,7 +579,11 @@ export class Frostline {
     else if (held) { bonus = 1200; this.boostT = 2.2; }
     if (bonus && mode === 'ride') { this.score += bonus; if (this.game) this.game.score += bonus; }
     this.phase = 'lift'; this.lift = 0; this.link = false; this.curtain.visible = true;
-    this.whale.breach = mode === 'ride' && cov >= 0.32; this.whale.sprayed = 0; this.whale.breachFrom = null;
+    // any real hold wakes the breach, every line: at mid-map speed coverage runs
+    // lower through no fault of the rider, and 0.32 silently swallowed the whale.
+    // A true miss (never really on the line) still leaves it under the snow.
+    this.whale.breach = mode === 'ride' && (cov >= 0.15 || (this.linkT || 0) >= 1.0);
+    this.whale.sprayed = 0; this.whale.breachFrom = null;
     this.events.push(['line', 'whaleRumble', { on: 0 }]);
     if (this.whale.breach) this.events.push(['line', 'whaleBreach', { perfect, held, cov }]);
     this.events.push(['line', 'done', { cov, score: Math.round(this.score), bonus, perfect, held, missed: mode === 'crash', breach: this.whale.breach }]);
