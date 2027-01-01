@@ -658,8 +658,8 @@ body.ride #clock,body.ride #speed,body.ride #points,body.ride #map,body.ride #ru
   -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,18,36,.78)}
 
 /* generated map-card art (home only) */
-#roads button[data-id=yukiakari] .art{background:url('assets/cards/snow-run.webp?v=20270101.26') center 42%/cover no-repeat}
-#roads button[data-id=yozora] .art{background:url('assets/cards/night-ride.webp?v=20270101.26') center 42%/cover no-repeat}
+#roads button[data-id=yukiakari] .art{background:url('assets/cards/snow-run.webp?v=20270101.27') center 42%/cover no-repeat}
+#roads button[data-id=yozora] .art{background:url('assets/cards/night-ride.webp?v=20270101.27') center 42%/cover no-repeat}
 #roads .art::before,#roads .art::after{display:none}
 #roads .art .motif{display:none}
 #roads .art{box-shadow:inset 0 -18px 24px -18px rgba(4,10,21,.65)}

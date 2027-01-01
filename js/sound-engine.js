@@ -6,8 +6,8 @@ let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser
 let whaleBytes = null, whaleBuf = null, whaleStateName = 'idle';
 // fetch the theme bytes while the home screen idles, so ride start never waits on the network
 export function preloadTrack() {
-  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.16', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
-  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.26', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.27', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.27', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
 }
 // deep whale call MP3 (original synthesized): decoded once after wake, idle-fetched on home
 async function loadWhale() {
