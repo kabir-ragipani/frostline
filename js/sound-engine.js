@@ -3,12 +3,13 @@
 import { clamp, sst } from './graphics-utils.js?v=20270101.15';
 let A = null, out, N = {}, music, on = true, musicVol = 1;
 const THEME_GAIN = .74; // Kabir asked slightly louder: +3.1 dB over the old .52, still peak-safe
+let themeDuck = 1, duckTimer = null; // whale moments dip the theme so the call is clearly heard
 let trackStateName = 'idle', trackSource = null, trackGain = null, trackAnalyser = null, trackBytes = null;
 let whaleBytes = null, whaleBuf = null, whaleStateName = 'idle';
 // fetch the theme bytes while the home screen idles, so ride start never waits on the network
 export function preloadTrack() {
-  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.28', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
-  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.28', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!trackBytes) trackBytes = fetch(new URL('../assets/audio/frostline-theme.mp3?v=20270101.29', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  if (!whaleBytes) whaleBytes = fetch(new URL('../assets/audio/whale-call.mp3?v=20270101.29', import.meta.url)).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => null);
 }
 // deep whale call MP3 (original synthesized): decoded once after wake, idle-fetched on home
 async function loadWhale() {
@@ -30,6 +31,16 @@ function playWhaleMp3(gain = .5, rate = 1) {
   const g = A.createGain(); g.gain.value = gain;
   src.connect(g); g.connect(out); src.start();
   return true;
+}
+function applyThemeGain(tc = .18) {
+  if (A && trackGain) trackGain.gain.setTargetAtTime(THEME_GAIN * musicVol * themeDuck, A.currentTime, tc);
+}
+function duckTheme(seconds) {
+  if (!A) return;
+  themeDuck = .58; // theme dips 42% while the whale speaks
+  applyThemeGain(.16);
+  clearTimeout(duckTimer);
+  duckTimer = setTimeout(() => { themeDuck = 1; applyThemeGain(.45); }, seconds * 1000);
 }
 const noise = (a, s = 2) => { const b = a.createBuffer(1, a.sampleRate * s, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
 export function wake() {
@@ -54,7 +65,7 @@ async function startTrack() {
     const audio = await new Promise((resolve, reject) => { const p = A.decodeAudioData(buf, resolve, reject); if (p && p.then) p.then(resolve, reject); });
     trackSource = A.createBufferSource(); trackSource.buffer = audio; trackSource.loop = true;
     trackGain = A.createGain(); trackGain.gain.setValueAtTime(0, A.currentTime);
-    trackGain.gain.linearRampToValueAtTime(THEME_GAIN * musicVol, A.currentTime + 1.2);
+    trackGain.gain.linearRampToValueAtTime(THEME_GAIN * musicVol * themeDuck, A.currentTime + 1.2);
     trackAnalyser = A.createAnalyser(); trackAnalyser.fftSize = 2048;
     trackSource.connect(trackGain); trackGain.connect(out); trackGain.connect(trackAnalyser);
     trackSource.start(); trackStateName = 'playing';
@@ -66,7 +77,7 @@ export const trackState = () => {
   return { state: trackStateName, context: A ? A.state : 'none', muted: !on, gain: trackGain ? trackGain.gain.value : 0, level };
 };
 export const mute = v => { on = !v; if (out) out.gain.setTargetAtTime(on ? .8 : 0, A.currentTime, .05); };
-export const setMusic = v => { musicVol = clamp(v, 0, 1); if (!A) return; if (trackGain) trackGain.gain.setTargetAtTime(THEME_GAIN * musicVol, A.currentTime, .08); if (music) music.gain.value = .30 * musicVol; };
+export const setMusic = v => { musicVol = clamp(v, 0, 1); if (!A) return; if (trackGain) trackGain.gain.setTargetAtTime(THEME_GAIN * musicVol * themeDuck, A.currentTime, .08); if (music) music.gain.value = .30 * musicVol; };
 export const quiet = q => { if (A) q ? A.suspend() : A.resume(); };
 const set = (n, g, f) => { const t = A.currentTime; N[n].g.gain.setTargetAtTime(g, t, .06); if (f) N[n].b.frequency.setTargetAtTime(f, t, .08); };
 export function ride(b, wet, dead) {
@@ -119,7 +130,8 @@ export function whaleRumble(on) {
   }
 }
 function whaleCall() {
-  if (playWhaleMp3(.52, 1)) { puff(300, .5, .05, 2.0, out, A.currentTime, 'lowpass'); return; }
+  duckTheme(4.5);
+  if (playWhaleMp3(.85, 1)) { puff(300, .5, .05, 2.0, out, A.currentTime, 'lowpass'); return; }
   const t = A.currentTime;
   const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 720; lp.connect(out);
   const voice = (f0, f1, f2, peak, dur, delay, type = 'sine') => {
@@ -137,14 +149,15 @@ function whaleCall() {
     o.start(t + delay); o.stop(t + delay + dur + .1);
     vib.start(t + delay); vib.stop(t + delay + dur + .1);
   };
-  voice(196, 118, 147, .115, 2.3, 0);            // the long falling-rising call
-  voice(392, 236, 294, .032, 2.3, 0);            // its octave ghost
-  voice(147, 98, 123, .07, 1.7, 1.15);           // a softer answer, deeper
+  voice(196, 118, 147, .17, 2.3, 0);            // the long falling-rising call
+  voice(392, 236, 294, .05, 2.3, 0);            // its octave ghost
+  voice(147, 98, 123, .105, 1.7, 1.15);           // a softer answer, deeper
   puff(300, .5, .05, 2.0, lp, t, 'lowpass');     // snow shifting far below
 }
 function whaleBreach(perfect) {
   const t = A.currentTime;
-  playWhaleMp3(.42, .92);
+  duckTheme(5);
+  playWhaleMp3(.72, .92);
   // whoosh: filtered noise sweeping up then down as the body arcs over
   const s = A.createBufferSource(); s.buffer = N.buf; s.loop = true;
   const b = A.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = .9;
@@ -170,7 +183,7 @@ function whaleCallSoft(t) {
   o.frequency.setValueAtTime(165, t + 1.5);
   o.frequency.exponentialRampToValueAtTime(110, t + 2.6);
   g.gain.setValueAtTime(.0001, t + 1.5);
-  g.gain.exponentialRampToValueAtTime(.06, t + 2.0);
+  g.gain.exponentialRampToValueAtTime(.09, t + 2.0);
   g.gain.exponentialRampToValueAtTime(.0001, t + 2.9);
   o.connect(g); g.connect(lp); o.start(t + 1.5); o.stop(t + 3.0);
 }
